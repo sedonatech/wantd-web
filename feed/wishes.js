@@ -43,6 +43,7 @@ const W = words("W", {
   spoilTitle: "The day to spoil you.", spoilLine: "Add your birthday, so your circle never has to ask.", addBirthday: "Add my birthday", notNow: "Not now",
   heardTitle: "How did you hear about us?", heardLine: "I make Wantd on my own. Knowing where you came from helps.",
   heardFriend: "A friend told me", heardStore: "The App Store", heardElse: "Somewhere else", where: "Where?", cont: "Continue",
+  madeForLine: "Your feed starts there. You can change it any time.",
   welcomeTo: "Welcome to", openMyList: "Open my list", connIssue: "Connection issue. Try again in a moment.", oneMoment: "One moment...",
   everyDevice: "Your wishlist, on every device.", withApple: "Continue with Apple", withGoogle: "Continue with Google", withEmail: "Continue with email",
   yourEmail: "Your email.", emailLine: "We'll send you a six-digit code. No password, ever.", emailPrompt: "you@example.com", sendCode: "Send me the code",
@@ -730,7 +731,7 @@ function openSheet(build) {
   closeSheet(true);
   const root = $("wSheet"), panel = $("wSheetPanel");
   panel.innerHTML = '<div class="grab"></div>';
-  panel.classList.remove("budget"); root.classList.remove("budget");
+  panel.classList.remove("budget", "mfsheet"); root.classList.remove("budget");
   build(panel);
   root.classList.add("on");
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("in")));
@@ -1617,7 +1618,8 @@ function rollNumber(node, text, animate) {
 // ---------------------------------------------------------------------------
 // The entrance of someone new, as the app's OnboardingView from her name on
 // (the door before it is the sign-in): what should we call her, the day to
-// spoil her, where she heard of us, the welcome. Her profile is written the
+// spoil her, whose pieces her feed shows, where she heard of us, the welcome.
+// Her profile is written the
 // moment she says who she is; her birthday, then the founder she follows
 // from day one, are written at "Open my list". A member never sees it: it
 // opens only when her profile was read and there is none.
@@ -2156,7 +2158,7 @@ function birthdayScreen() {
     page.appendChild(cardSpace());
     page.appendChild(setIn(el("h1", "etitle", W.spoilTitle), 0.12));
     page.appendChild(setIn(el("p", "eline", W.spoilLine), 0.20));
-    const add = cardBar(W.addBirthday, () => heardScreen());
+    const add = cardBar(W.addBirthday, () => madeForScreen());
     wheels = dateWheels((date) => { entry.birthday = date; entry.hasBirthday = true; add.ready(true); });
     page.appendChild(setIn(wheels, 0.26));
     page.appendChild(cardSpace());
@@ -2164,10 +2166,43 @@ function birthdayScreen() {
     // A birthday cannot be required: the door does not wait for it, and
     // walking past leaves her profile's birthday empty.
     const skip = setIn(el("button", "equiet", W.notNow), 0.38); skip.type = "button";
-    skip.addEventListener("click", () => { entry.hasBirthday = false; entry.birthday = null; heardScreen(); });
+    skip.addEventListener("click", () => { entry.hasBirthday = false; entry.birthday = null; madeForScreen(); });
     page.appendChild(skip);
   });
   wheels.seat();
+}
+
+/// Whose pieces her feed shows (SED-1011 in the app, SED-1024 here), asked
+/// once between her birthday and where she came from, as the app's
+/// madeForScreen: Women, Men or Everyone. Kept on this browser at Continue
+/// (the feed page's setMadeFor); the feed then says it in a word beside its
+/// loupe, where it is changed. A local preview writes nothing.
+function madeForScreen() {
+  let choice = null;
+  enterPage((page) => {
+    page.appendChild(setIn(el("div", "eword", "Wantd."), 0.04));
+    page.appendChild(cardSpace(true));
+    page.appendChild(setIn(el("h1", "etitle", T.madeForAsk), 0.12));
+    page.appendChild(setIn(el("p", "eline", W.madeForLine), 0.20));
+    const list = setIn(el("div", "eheard"), 0.26);
+    const next = cardBar(W.cont, () => {
+      if (choice === null) return;
+      if (!entry.preview) setMadeFor(choice);
+      heardScreen();
+    });
+    for (const [value, key] of MADE_FOR) {
+      const b = el("button", null, T[key]); b.type = "button";
+      b.addEventListener("click", () => {
+        choice = value;
+        for (const x of list.children) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); }
+        next.ready(true);
+      });
+      list.appendChild(b);
+    }
+    page.appendChild(list);
+    page.appendChild(cardSpace(true));
+    page.appendChild(setIn(next, 0.32));
+  });
 }
 
 function heardScreen() {

@@ -42,7 +42,7 @@
   var asked = /[?&]lang=([A-Za-z-]+)/.exec(location.search);
   if (asked && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && (asked[1] === "en" || known.indexOf(asked[1]) >= 0)) pick = asked[1];
   window.WANTD_LANG = pick;
-  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=10"><\/script>');
+  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=11"><\/script>');
 })();
 </script>
 <script src="/feed/ck.js?v=1"></script>
@@ -182,6 +182,12 @@
   }
   .icon-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
   @media (pointer: coarse) { .icon-btn { min-width: 44px; min-height: 44px; } }
+  /* Whose pieces the feed shows (SED-1024), in a word at the loupe's left as
+     in the app's header: ink for everyone, cobalt once it is a side. It sits
+     on the label's baseline, as the app's row does (firstTextBaseline). */
+  .mfor { margin-inline-start: auto; height: 28px; padding: 0 8px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 300; color: var(--ink); white-space: nowrap; }
+  .mfor.side { color: var(--cobalt); }
+  @media (pointer: coarse) { .mfor { min-height: 44px; } }
 
   /* Search: one quiet capsule. */
   .search { margin: 10px 0 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -581,6 +587,15 @@
   .bfoot .prominent { background: var(--ink); color: var(--ivory); box-shadow: 0 0 0 0.5px rgba(14,14,15,0.4); }
   .bfoot button:active { transform: scale(0.97); transition: transform 0.12s ease-out; }
   #wSheet .grab { width: 38px; height: 4px; border-radius: 2px; background: var(--ink-soft); opacity: 0.3; margin: 10px auto 0; }
+  /* Whose pieces the feed shows (SED-1024), the app's MadeForSheet: the
+     question, then three underlined words, the chosen one in cobalt; as
+     tall as what it says, no handle. */
+  #wSheet .panel.mfsheet { min-height: 0; padding: 26px 28px 18px; }
+  #wSheet .panel.mfsheet .grab { display: none; }
+  .mftitle { font-size: 28px; font-weight: 600; letter-spacing: -0.7px; line-height: 1.2; color: var(--ink); }
+  .mfwords { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 14px; }
+  .mfwords button { min-height: 44px; display: inline-flex; align-items: center; font-size: 17px; font-weight: 300; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .mfwords button.on { font-weight: 400; color: var(--cobalt); }
   .whead { text-align: center; padding: 18px 0 20px; }
   .whead.left { text-align: left; padding-top: 18px; }
   .wtitle { font-family: var(--serif); font-size: 28px; font-weight: 300; font-style: italic; color: var(--ink); }
@@ -739,6 +754,7 @@
 
   @media (max-width: 767px) {
     #wSheet .panel { left: 0; top: auto; bottom: 0; width: 100%; max-height: calc(100vh - 60px); transform: translate(0, 40px); border-radius: 22px 22px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+    #wSheet .panel.mfsheet { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
     #wSheet.in .panel { transform: translate(0, 0); }
     .wctl .gridsel { display: none; }
   }
@@ -827,6 +843,7 @@
     <div class="head">
       <span class="label" id="storesLabel" data-t="stores" hidden>Popular Stores</span>
       <span></span>
+      <button type="button" class="mfor" id="madeFor"></button>
       <button type="button" class="icon-btn" id="searchToggle" aria-label="Search">
         <svg id="loupe" viewBox="0 0 16 16"><circle cx="6.8" cy="6.8" r="5.2"/><path d="M10.6 10.6 L15 15"/></svg>
         <svg id="xmark" viewBox="0 0 16 16" hidden><path d="M3 3 L13 13 M13 3 L3 13"/></svg>
@@ -949,7 +966,7 @@
   <div class="acard"><div class="atitle"></div><div class="abody"></div><div class="abtns"><button type="button" class="acancel" data-t="cancel">Cancel</button><button type="button" class="aok">Delete</button></div></div>
 </div>
 
-<!-- The entrance of someone new: her name, her birthday, where she heard of us, the welcome -->
+<!-- The entrance of someone new: her name, her birthday, whose pieces her feed shows, where she heard of us, the welcome -->
 <div id="wEnter" role="dialog" aria-modal="true" hidden></div>
 
 <!-- One piece -->
@@ -1008,6 +1025,7 @@ const T = words("T", {
   findStores: "Find it in the stores", perL: (p) => `${p} / 1 l`, perKg: (p) => `${p} / 1 kg`, reserved: "Reserved",
   was: (p) => `was ${p}`,
   mostWanted: "Most wanted", markMostWanted: "Mark as most wanted",
+  madeForAsk: "What would you like to see?", women: "Women", men: "Men", everyone: "Everyone", madeForHint: "Chooses whose pieces the feed shows",
 });
 document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = T[el.dataset.t]; });
 document.getElementById("q").placeholder = T.searchPrompt;
@@ -1413,8 +1431,11 @@ function dropBlocked() {
   const shownGone = river.items.slice(0, river.shown).filter((it) => !keep(it)).length;
   river.items = river.items.filter(keep); river.shown -= shownGone;
   store.items = store.items.filter(keep); search.results = search.results.filter(keep);
+  // A side's wall drops them by its own rules, whatever the river held.
+  if (sideOn() && !(search.open && search.q)) showSide();
   if (river.items.length + store.items.length + search.results.length === before) return;
-  if (search.open && search.q) { riverWall.reset(); riverWall.add(search.results, { counts: countOf, quiet: true }); }
+  if (search.open && search.q) { riverWall.reset(); riverWall.add(search.results.filter(madeForShows), { counts: countOf, quiet: true }); }
+  else if (madeFor) { if (!sideOn()) redrawRiver(); }
   else { riverWall.reset(); const n = river.shown; river.shown = 0; riverWall.add(river.items.slice(0, n), { counts: countOf, quiet: true }); river.shown = n; }
   if (store.host) { storeWall.reset(); storeWall.add(store.items, {}); }
 }
@@ -1597,11 +1618,17 @@ function blendForHer(fresh) {
 function riverRefresh() {
   if (search.open && search.q) return;
   if (document.getElementById("river").hidden) { river.dealAgain = true; return; }
+  // Her side's wall keeps its cards and drops what is no longer hers to see.
+  if (sideOn()) { river.dealAgain = false; showSide(); return; }
   riverWall.reset(); river.shown = 0; river.dealAgain = false;
   if (!showMoreOfRiver()) { riverState.hidden = false; }
 }
 function showMoreOfRiver() {
-  const next = riverForHer().slice(river.shown, river.shown + PAGE);
+  // Women or Men: her side's own wall stands where the river does; when it
+  // could not be read, the river hides the other side's pieces (below).
+  if (sideOn()) return showSide();
+  const hers = madeFor ? riverForHer().filter(madeForShows) : riverForHer();
+  const next = hers.slice(river.shown, river.shown + PAGE);
   if (!next.length) return false;
   riverWall.add(next, { counts: countOf, quiet: true });
   river.shown += next.length;
@@ -1641,6 +1668,206 @@ async function loadRiver() {
     riverState.innerHTML = '<div class="title">' + T.emptyTitle + "</div>" + T.emptyBody;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Whose pieces the feed shows (SED-1011 in the app, SED-1024 here): the word
+// at the loupe's left, Women, Men or Everyone, kept on this browser under
+// the app's own key and values ("" everyone, "w", "m"). Everyone is the
+// river above, untouched. Women and Men are walls of their own, served by
+// the worker from the whole base (/feed/side, 120 cards a page, in one of
+// eight orders drawn when a wall is first read): hiding the other side's
+// pieces of the river left the river (Agathe, 28/11/2026: "quand je
+// sélectionne Men, rien ne change"). When the worker does not answer for
+// the first page, the river with the other side hidden stands in.
+// ---------------------------------------------------------------------------
+const MADE_FOR_KEY = "wantd.feed.madeFor";
+const MADE_FOR = [["w", "women"], ["m", "men"], ["", "everyone"]];   // as the door and the sheet list them
+let madeFor = "";
+try { const kept = localStorage.getItem(MADE_FOR_KEY); if (kept === "w" || kept === "m") madeFor = kept; } catch (e) {}
+/// A piece shows when it is made for anyone, or for her side (MadeFor.shows).
+const madeForShows = (it) => !madeFor || !it.g || it.g === madeFor;
+const side = {
+  of: "",               // the side `items` belongs to
+  items: [],            // its pieces as the worker dealt them, one card a product
+  keys: new Set(),
+  next: 0,              // the page to ask next, null at the end
+  deal: 0,              // which of the worker's eight orders
+  ask: 0,               // the latest read; an older one landing late is dropped
+  loading: false,
+  down: false,          // the worker did not answer: the river stands in
+  failedAt: 0,          // when a later page last failed
+  painted: [],          // the ids on the wall, in order
+};
+/// The wall is her side's own (and not the river's, whole or filtered).
+const sideOn = () => !!madeFor && !side.down;
+// Whatever empties the wall empties what the side painted on it.
+{ const emptyWall = riverWall.reset; riverWall.reset = () => { emptyWall(); side.painted = []; }; }
+
+/// Her side's wall as she sees it, under the river's own rules: never her
+/// own pieces, nor a product she already has, nor a member she blocked; a
+/// visitor sees everything.
+function sideForHer() {
+  const id = meID();
+  if (!id) return side.items;
+  const mine = window.Wishes ? window.Wishes.myKeys() : null, gone = blockedOwners();
+  return side.items.filter((it) => it.o !== id && !gone.includes(it.o) && !(mine && mine.has(urlKey(it.u))));
+}
+/// Her side's wall on the page. The cards already there stay when they
+/// still open her list, and what is missing is added under them; otherwise
+/// (she signed in, her wants arrived, a member was blocked, the width
+/// changed) the wall is dealt afresh. False while there is nothing to show.
+function showSide() {
+  if (search.open && search.q) return true;   // the wall is the search's
+  const list = side.of === madeFor ? sideForHer() : [];
+  if (!list.length) {
+    // Read to its end, and nothing of it is for her: the river stands in.
+    if (side.of === madeFor && side.next == null && !side.loading) { sideFellBack(); return river.shown > 0; }
+    if (riverWall.el.querySelector(".card")) riverWall.reset();
+    riverState.className = "state tall"; riverState.textContent = "";
+    const spin = document.createElement("div"); spin.className = "spin";
+    riverState.appendChild(spin); riverState.appendChild(document.createTextNode(T.loading));
+    riverState.hidden = false;
+    if (side.of === madeFor) sideMore();
+    return false;
+  }
+  const kept = side.painted.length > 0 && side.painted.length <= list.length && side.painted.every((id, i) => list[i].id === id);
+  if (!kept && (side.painted.length || riverWall.el.querySelector(".card"))) riverWall.reset();
+  const more = list.slice(side.painted.length);
+  riverWall.add(more, { counts: countOf, quiet: true });
+  for (const it of more) side.painted.push(it.id);
+  riverState.hidden = true;
+  document.getElementById("riverWall").hidden = false;
+  return true;
+}
+/// The river on the page again, as many cards as it held (a side chosen and
+/// its wall down: the river hides the other side's pieces).
+function redrawRiver() {
+  const n = river.shown;
+  riverWall.reset(); river.shown = 0;
+  while (river.shown < n) { const had = river.shown; if (!showMoreOfRiver() || river.shown === had) break; }
+  if (!river.shown) riverState.hidden = false;
+}
+/// A page of her side's wall (FeedView.loadSide): the first when the side
+/// is new, else the page after the last. A page her own rules empty asks
+/// for the next at once, three in a row at most.
+async function loadSide() {
+  const g = madeFor;
+  if (!g) return;
+  const starting = side.of !== g || !side.items.length;
+  if (!starting && (side.loading || side.next == null)) return;
+  const ask = ++side.ask;
+  side.loading = true;
+  // One of the worker's eight orders, drawn when the wall is first read.
+  const order = starting ? Math.floor(Math.random() * 8) : side.deal;
+  let page = starting ? 0 : side.next, first = starting;
+  for (let tries = 0; page != null && tries < 3; tries++) {
+    let answer = null;
+    try { answer = await getJSON(`/feed/side?g=${g}&page=${page}&deal=${order}`); } catch (e) { console.log("side wall failed", e); }
+    if (ask !== side.ask) return;                       // a newer read took over
+    if (g !== madeFor) { side.loading = false; return; }   // she changed the word meanwhile
+    if (!answer || !Array.isArray(answer.items)) {
+      side.loading = false;
+      // No wall at all: the river stands in. A later page that fails is
+      // asked again by the next scroll near the foot.
+      if (first) sideFellBack(); else side.failedAt = Date.now();
+      return;
+    }
+    // As the river admits a piece: a name, a link, a picture, no
+    // storefront, one card a product.
+    const known = first ? new Set() : side.keys, fresh = [];
+    for (const it of answer.items) {
+      if (!it.n || !it.u || !hasPhoto(it) || looksLikeStorefront(it.u)) continue;
+      const k = urlKey(it.u);
+      if (known.has(k)) continue;
+      known.add(k); fresh.push(it);
+    }
+    for (const [id, who] of Object.entries(answer.profiles || {})) if (!river.profiles[id]) river.profiles[id] = who;
+    const before = first ? 0 : sideForHer().length;
+    if (first) { side.of = g; side.items = fresh; side.keys = known; side.deal = order; first = false; }
+    else for (const it of fresh) side.items.push(it);
+    side.next = Number.isInteger(answer.next) ? answer.next : null;
+    if (sideForHer().length > before) {
+      side.loading = false;
+      showSide();
+      requestAnimationFrame(nearFoot);   // a short page: the next one follows
+      return;
+    }
+    page = side.next;
+  }
+  side.loading = false;
+  if (!sideForHer().length) sideFellBack();
+}
+/// No wall of her side: the river, the other side's pieces hidden.
+function sideFellBack() {
+  side.down = true;
+  if (search.open && search.q) return;
+  riverWall.reset(); river.shown = 0;
+  if (!showMoreOfRiver()) riverState.hidden = false;
+}
+/// The next page of her side's wall. One that just failed waits a moment.
+function sideMore() {
+  if (side.of !== madeFor || side.next == null || side.loading || Date.now() - side.failedAt < 3000) return;
+  loadSide();
+}
+/// While a side is chosen, each scroll looks at the foot of the wall: the
+/// observer below speaks only when the foot comes into reach, and would
+/// never ask again for a page that failed or one that came back short.
+let footAsked = 0, footQueued = false;
+function nearFoot() {
+  if (!madeFor || search.open || document.getElementById("river").hidden) return;
+  if (document.getElementById("riverMore").getBoundingClientRect().top > window.innerHeight + 1200) return;
+  if (sideOn()) { sideMore(); return; }
+  if (showMoreOfRiver() || Date.now() - footAsked < 1500) return;
+  footAsked = Date.now(); riverTail();
+}
+window.addEventListener("scroll", () => {
+  if (!madeFor || footQueued) return;
+  footQueued = true;
+  requestAnimationFrame(() => { footQueued = false; nearFoot(); });
+}, { passive: true });
+
+/// Her choice, from the sheet or from the door: kept, said by the word, and
+/// the wall changes, read from its top.
+function setMadeFor(value) {
+  const next = value === "w" || value === "m" ? value : "";
+  if (next === madeFor) return;
+  madeFor = next;
+  try { localStorage.setItem(MADE_FOR_KEY, next); } catch (e) {}
+  side.down = false;
+  paintMadeFor();
+  if (search.open && search.q) runSearch(search.q);
+  else {
+    if (!document.getElementById("river").hidden) window.scrollTo(0, 0);
+    showRiver();
+  }
+  if (madeFor && (side.of !== madeFor || !side.items.length)) loadSide();
+}
+function paintMadeFor() {
+  const word = document.getElementById("madeFor");
+  word.textContent = T[MADE_FOR.find((m) => m[0] === madeFor)[1]];
+  word.classList.toggle("side", !!madeFor);
+}
+/// The three words (the app's MadeForSheet): one touch chooses, closes the
+/// sheet and changes the wall.
+function askMadeFor() {
+  const K = window.Wishes && window.Wishes.kit;
+  if (!K) return;   // the sheets come with wishes.js, read right after this script
+  K.openSheet((panel) => {
+    panel.classList.add("mfsheet");
+    panel.appendChild(K.el("h2", "mftitle", T.madeForAsk));
+    const list = K.el("div", "mfwords");
+    for (const [value, key] of MADE_FOR) {
+      const b = K.el("button", value === madeFor ? "on" : null, T[key]); b.type = "button";
+      if (value === madeFor) b.setAttribute("aria-current", "true");
+      b.addEventListener("click", () => { K.closeSheet(); setMadeFor(value); });
+      list.appendChild(b);
+    }
+    panel.appendChild(list);
+  });
+}
+document.getElementById("madeFor").setAttribute("aria-description", T.madeForHint);
+document.getElementById("madeFor").addEventListener("click", askMadeFor);
+paintMadeFor();
 
 // ---------------------------------------------------------------------------
 // The row of shops: the community's most-saved, one tile a brand, a logo
@@ -1753,7 +1980,9 @@ async function runSearch(q) {
   const seen = new Set(); const uniq = [];
   for (const it of items) { const k = urlKey(it.u); if (!seen.has(k)) { seen.add(k); uniq.push(it); } }
   search.results = uniq;
-  if (!uniq.length) {
+  // The other side's pieces stay out of a search too, as in the app.
+  const shown = uniq.filter(madeForShows);
+  if (!shown.length) {
     // A search that finds nothing becomes a want: the stores are one tap
     // away (FeedView.searchEmptyState, SED-622).
     riverState.textContent = "";
@@ -1765,7 +1994,7 @@ async function runSearch(q) {
   }
   riverState.hidden = true;
   document.getElementById("riverWall").hidden = false;
-  riverWall.add(uniq, { counts: countOf, quiet: true });
+  riverWall.add(shown, { counts: countOf, quiet: true });
 }
 qInput.addEventListener("input", () => {
   const q = qInput.value.trim();
@@ -2085,7 +2314,7 @@ function render(st, animate) {
   if (st.tab === "wishes") { show("wishes", animate); if (window.Wishes) window.Wishes.enter(st.list || ""); }
   else if (st.tab === "friends") { show("friends", animate); if (window.Wishes) window.Wishes.wake(); if (window.Friends) window.Friends.enter(st.u || "", st.list || ""); }
   else if (st.store) { show("store", animate); openStore(st.store, st.name); }
-  else { show("river", animate); }
+  else { show("river", animate); if (sideOn()) showSide(); }
   prettify();
 }
 // The word tapped again scrolls to the top; judged on the screen asked for
@@ -2106,7 +2335,7 @@ window.addEventListener("popstate", (e) => {
 });
 function findPiece(id) {
   // Her own copy first: the card edits the very object her list holds.
-  return (window.Wishes && window.Wishes.findMine ? window.Wishes.findMine(id) : null) || river.items.find((i) => i.id === id) || store.items.find((i) => i.id === id) || search.results.find((i) => i.id === id) || null;
+  return (window.Wishes && window.Wishes.findMine ? window.Wishes.findMine(id) : null) || river.items.find((i) => i.id === id) || side.items.find((i) => i.id === id) || store.items.find((i) => i.id === id) || search.results.find((i) => i.id === id) || null;
 }
 function openDeepLink() {
   const p = new URL(location.href).searchParams.get("p");
@@ -2126,13 +2355,14 @@ function openDeepLink() {
   history.replaceState(st, "", u);
   render(st);
   loadRiver();
+  if (madeFor) loadSide();
 })();
 
 // More as she nears the foot of the wall.
 const io = new IntersectionObserver((entries) => {
   for (const en of entries) {
     if (!en.isIntersecting) continue;
-    if (en.target.id === "riverMore" && !search.open) { if (!showMoreOfRiver()) riverTail(); }
+    if (en.target.id === "riverMore" && !search.open) { if (sideOn()) sideMore(); else if (!showMoreOfRiver()) riverTail(); }
     if (en.target.id === "storeMore" && store.host) storeMore(store.seq);
   }
 }, { rootMargin: "1200px 0px" });
@@ -2141,13 +2371,15 @@ io.observe(document.getElementById("storeMore"));
 
 // Five columns or two: the wall is dealt again when the width crosses over.
 REGULAR.addEventListener("change", () => {
-  if (search.open && search.q) { riverWall.reset(); riverWall.add(search.results, { counts: countOf, quiet: true }); }
+  if (search.open && search.q) { riverWall.reset(); riverWall.add(search.results.filter(madeForShows), { counts: countOf, quiet: true }); }
+  else if (sideOn()) { riverWall.reset(); showSide(); }
+  else if (madeFor) redrawRiver();
   else { riverWall.reset(); const n = river.shown; river.shown = 0; riverWall.add(river.items.slice(0, n), { counts: countOf, quiet: true }); river.shown = n; }
   if (store.host) { storeWall.reset(); storeWall.add(store.items, {}); }
 });
 </script>
 <script src="/feed/account.js?v=9"></script>
-<script src="/feed/wishes.js?v=41"></script>
+<script src="/feed/wishes.js?v=42"></script>
 <script src="/feed/friends.js?v=21"></script>
 </body>
 </html>
