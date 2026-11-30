@@ -537,7 +537,7 @@ function paintVisit() {
   const list = visitShown();
   if (!list.length) { state.hidden = false; state.className = "state serif"; state.textContent = F.nothing; host.hidden = true; return; }
   state.hidden = true; host.hidden = false;
-  wall.add(list, { counts: (it) => river.counts.get(urlKey(it.u)) || (it.aw ? it.aw.length : 0), status: (it) => me().loaded && !isMineOrShared(it), star: true });
+  wall.add(list, { counts: countOf, status: (it) => me().loaded && !isMineOrShared(it), star: true });
 }
 
 async function toggleFollow() {
@@ -739,7 +739,7 @@ function othersActions(it, body) {
         // The bridge makes her copy and her mark in one go (the app's repost).
         const r = await Bridge().rewant(it.id, [...selected]);
         if (r.status === "rewanted" && r.itemID) { const copy = await Bridge().item(r.itemID).catch(() => null); if (copy) { m.items.unshift(copy); } }
-        const k = urlKey(it.u); if (it.u && r.status === "rewanted") river.counts.set(k, (river.counts.get(k) || 0) + 1);
+        if (it.u && r.status === "rewanted") wantMoved(it.u, 1);
       } else {
         if (!alreadyMine()) await K.saveCopy(it, selected);
         if (it.u) await addRewant(it);
@@ -886,12 +886,12 @@ async function addRewant(it) {
   }
   const res = await db().saveRecords([{ recordType: "Rewant", recordName: await rewantName(it.u), fields }], { operationType: "forceUpdate" });
   if (res.hasErrors && !res.errors.every((e) => e.ckErrorCode === "CONFLICT")) throw new Error(res.errors[0].ckErrorCode);
-  const k = urlKey(it.u); river.counts.set(k, (river.counts.get(k) || 0) + 1);
+  wantMoved(it.u, 1);
 }
 async function removeRewant(it) {
   if (!it.u) return;
   if (viaBridge()) {
-    try { const r = await Bridge().unrewant(it.u); if (r.rewantRecordDeleted) { const k = urlKey(it.u); river.counts.set(k, Math.max(0, (river.counts.get(k) || 1) - 1)); } } catch (e) {}
+    try { const r = await Bridge().unrewant(it.u); if (r.rewantRecordDeleted) wantMoved(it.u, -1); } catch (e) {}
     return;
   }
   // Counted down only when a mark of hers was really there: on her own
@@ -899,7 +899,7 @@ async function removeRewant(it) {
   let had = false;
   try { const res = await db().deleteRecords([{ recordName: await rewantName(it.u) }]); had = !res.hasErrors; } catch (e) {}
   if (!had) return;
-  const k = urlKey(it.u); river.counts.set(k, Math.max(0, (river.counts.get(k) || 1) - 1));
+  wantMoved(it.u, -1);
 }
 const ownerName = (it) => { const p = river.profiles[it.o]; if (p) return p.n || p.h || ""; if (visit.owner === it.o && visit.profile) return visit.profile.n || ""; const fr = circle.friends.find((x) => x.owner === it.o); return fr ? fr.profile.n : ""; };
 const ownerHandle = (it) => { const p = river.profiles[it.o]; if (p && p.h) return p.h; if (visit.owner === it.o && visit.profile) return visit.profile.h; const fr = circle.friends.find((x) => x.owner === it.o); return fr ? fr.profile.h : ""; };

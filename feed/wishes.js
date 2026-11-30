@@ -293,6 +293,9 @@ async function load() {
       // Someone new (MemberDoor.existingProfiles): her profile could be read and
       // there is none, and the server knows no member by her id.
       const onServer = !!(member && member.profile && member.profile.h);
+      // Each of her pieces' post counter (SED-1012).
+      me.wants = new Map();
+      for (const p of (member && member.items) || []) if (p.u && typeof p.wn === "number") me.wants.set(p.id, p.wn);
       let profiles = profilesRead || [], unsure = !profilesRead;
       if (profilesRead && !profilesRead.length && !onServer && keptHandle()) {
         const st = await handleState(keptHandle());
@@ -434,7 +437,12 @@ function paintTotal(node, items) {
   node.appendChild(el("span", "amount", t));
   node.appendChild(document.createTextNode(line.slice(at + t.length)));
 }
-const wantedCount = (it) => river.counts.get(urlKey(it.u)) || (it.aw ? it.aw.length : 0);
+// Her own pieces: the counter of each one's post, as the worker's page of
+// her pieces gives it (SED-1012: one counter a post, the same number her
+// rewanters see on their copy). Her own record only knows who wanted it
+// straight from her. A piece the worker does not show keeps the count as
+// it was.
+const wantedCount = (it) => me.wants && me.wants.has(it.id) ? me.wants.get(it.id) : river.counts.get(urlKey(it.u)) || (it.aw ? it.aw.length : 0);
 
 /// This browser's own handle, for the /@ pages: the link of her wishlist
 /// opens her Wishlist here, someone else's opens that member in Friends.

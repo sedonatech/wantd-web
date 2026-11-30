@@ -1371,6 +1371,7 @@ const river = {
   shown: 0,
   profiles: {},
   counts: new Map(),    // product key -> wanters
+  moved: new Map(),     // product key -> her taps since the page loaded (+1 a want, -1 an unwant)
   pairs: new Set(),     // "product key|member": a want already counted
   tailExhausted: false,
   tailLoading: false,
@@ -1418,7 +1419,22 @@ function dropBlocked() {
   if (store.host) { storeWall.reset(); storeWall.add(store.items, {}); }
 }
 window.wantdBlocks = { list: blockedOwners, add: blockOwner, drop: dropBlocked };
-const countOf = (it) => river.counts.get(urlKey(it.u)) || (it.aw ? it.aw.length : 0);
+// One counter a post (SED-1012, Agathe 28/11/2026: "c'est vraiment comme un
+// post généré par un user"): a piece someone added with her own link and
+// every rewant of it share one counter, the same on the post and on every
+// copy; the same article added by someone else with her own link counts
+// apart. The worker knows which post a card belongs to and stamps the card
+// (wn); her own taps since the page loaded ride on top. A card that came
+// without a stamp is counted as before, by link.
+const countOf = (it) => typeof it.wn === "number"
+  ? Math.max(0, it.wn + (river.moved.get(urlKey(it.u)) || 0))
+  : river.counts.get(urlKey(it.u)) || (it.aw ? it.aw.length : 0);
+/// Her want, or her unwant, on a product: counted at once on its cards.
+function wantMoved(u, by) {
+  const k = urlKey(u);
+  river.counts.set(k, Math.max(0, (river.counts.get(k) || 0) + by));
+  river.moved.set(k, (river.moved.get(k) || 0) + by);
+}
 
 /// A link to a shop's front door, not to a product (ProductScraper
 /// .looksLikeStorefront): no path, or one short segment without a digit
@@ -2131,7 +2147,7 @@ REGULAR.addEventListener("change", () => {
 });
 </script>
 <script src="/feed/account.js?v=9"></script>
-<script src="/feed/wishes.js?v=40"></script>
-<script src="/feed/friends.js?v=20"></script>
+<script src="/feed/wishes.js?v=41"></script>
+<script src="/feed/friends.js?v=21"></script>
 </body>
 </html>
