@@ -18,10 +18,17 @@
     (function () {
       var q = new URLSearchParams(location.search);
       var ct = (q.get('s') || q.get('ct') || 'pin-xmaslist').replace(/[^a-z0-9-]/gi, '').slice(0, 40) || 'pinterest';
-      var url = 'https://apps.apple.com/app/apple-store/id6787658989?pt=126758834&mt=8&ct=' + encodeURIComponent(ct);
+      // An Android phone goes to Google Play (Apple's store is a dead end
+      // there), the pin's channel carried as the install referrer.
+      var android = /Android/i.test(navigator.userAgent);
+      var url = android
+        ? 'https://play.google.com/store/apps/details?id=com.sedonatech.wantd&referrer=' + encodeURIComponent('utm_source=' + ct + '&utm_medium=web&utm_campaign=go')
+        : 'https://apps.apple.com/app/apple-store/id6787658989?pt=126758834&mt=8&ct=' + encodeURIComponent(ct);
       document.addEventListener('DOMContentLoaded', function () {
         var a = document.getElementById('store');
-        if (a) a.href = url;
+        if (a) { a.href = url; if (android) a.textContent = 'Open Google Play'; }
+        var p = document.getElementById('to');
+        if (p && android) p.textContent = 'Taking you to Google Play.';
       });
       location.replace(url);
     })();
@@ -44,7 +51,7 @@
 <body>
   <main>
     <div class="wm">Wantd.</div>
-    <p>Taking you to the App Store.</p>
+    <p id="to">Taking you to the App Store.</p>
     <a id="store" href="https://apps.apple.com/app/apple-store/id6787658989?pt=126758834&amp;mt=8&amp;ct=pinterest">Open the App Store</a>
   </main>
 </body>

@@ -33,6 +33,12 @@ APP_STORE = "https://apps.apple.com/app/id6787658989"
 # Apple campaign link: the guide's channel becomes the campaign name (ct), so
 # App Store Connect can count installs per guide (pt = provider token).
 APP_STORE_CAMPAIGN = "https://apps.apple.com/app/apple-store/id6787658989?pt=126758834&mt=8&ct="
+# Google Play counts installs per guide through the install referrer (utm_source = the guide's channel).
+GOOGLE_PLAY = "https://play.google.com/store/apps/details?id=com.sedonatech.wantd"
+
+
+def google_play(channel):
+    return GOOGLE_PLAY + "&referrer=" + quote(f"utm_source={channel}&utm_medium=web&utm_campaign=guide", safe="")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -236,6 +242,7 @@ FOOT = Template("""  </main>
     <a href="mailto:support@sedonatech.uk">support@sedonatech.uk</a>
     <a href="https://sedonatech.uk/privacy-policy/">Privacy</a>
     <a href="$appstore">App Store</a>
+    <a href="$googleplay">Google Play</a>
   </footer>
 </div>
 </body>
@@ -249,6 +256,7 @@ ASK = Template("""
       <div class="actions">
         <a class="cta" href="/feed/">Enter Wantd</a>
         <a class="quiet" href="$appstore">Get Wantd on the App Store.</a>
+        <a class="quiet" href="$googleplay">Get Wantd on Google Play.</a>
       </div>
     </section>
 """)
@@ -320,8 +328,9 @@ def render_guide(g):
 """
     html += ASK.substitute(ask_title=escape(g.get("ask_title", "Want one of these?")),
                            ask_say=escape(g.get("ask_say", "Wantd keeps every piece you want on one list, with the photo and the price. Your circle sees it, and nobody spoils the surprise.")),
-                           channel=quote(channel, safe=""), appstore=APP_STORE_CAMPAIGN + quote(channel, safe=""))
-    html += FOOT.substitute(appstore=APP_STORE_CAMPAIGN + quote(channel, safe=""))
+                           channel=quote(channel, safe=""), appstore=APP_STORE_CAMPAIGN + quote(channel, safe=""),
+                           googleplay=google_play(channel))
+    html += FOOT.substitute(appstore=APP_STORE_CAMPAIGN + quote(channel, safe=""), googleplay=google_play(channel))
     with open(os.path.join(out_dir, "index.html"), "w") as f:
         f.write(html)
     return url, first_img
@@ -355,8 +364,8 @@ def render_index(guides):
 """
     html += ASK.substitute(ask_title="Keep the ones you want.",
                            ask_say="Paste a link. Wantd keeps the piece, the photo and the price. Your circle sees what you truly want, and nobody spoils the surprise.",
-                           channel="guides", appstore=APP_STORE)
-    html += FOOT.substitute(appstore=APP_STORE)
+                           channel="guides", appstore=APP_STORE, googleplay=google_play("guides"))
+    html += FOOT.substitute(appstore=APP_STORE, googleplay=google_play("guides"))
     with open(os.path.join(HERE, "index.html"), "w") as f:
         f.write(html)
 
