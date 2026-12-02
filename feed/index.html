@@ -635,6 +635,10 @@
   .wchip { display: inline-flex; align-items: center; gap: 5px; padding: 6px 0; font-size: 13px; font-weight: 300; color: var(--ink); white-space: nowrap; }
   .wchip.on { color: var(--cobalt); font-weight: 400; text-decoration: underline; text-underline-offset: 2px; }
   .wchip.soft { color: var(--ink-soft); }
+  .wchip.wnew { text-decoration: underline; text-underline-offset: 2px; }
+  .wname { font: inherit; font-size: 13px; color: var(--cobalt); caret-color: var(--cobalt); background: none; border: 0; border-bottom: 1.5px solid var(--cobalt); border-radius: 0; padding: 4px 0; min-width: 96px; outline: none; flex: none; }
+  .wname::placeholder { color: color-mix(in srgb, var(--ink) 30%, transparent); }
+  @media (pointer: coarse) { .wname { font-size: 16px; } }
   .wdot { color: var(--ink-soft); opacity: 0.6; font-size: 13px; }
   /* Edit profile (ProfileEditSheet): photo, name, username, birthday, money, legal. */
   .wprofile { display: flex; flex-direction: column; gap: 24px; }
@@ -2379,7 +2383,7 @@ REGULAR.addEventListener("change", () => {
 });
 </script>
 <script src="/feed/account.js?v=9"></script>
-<script src="/feed/wishes.js?v=42"></script>
+<script src="/feed/wishes.js?v=43"></script>
 <script src="/feed/friends.js?v=21"></script>
 </body>
 </html>

@@ -867,23 +867,67 @@ function downsample(file, max) {
 const blobBase64 = (blob) => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(",")[1]); r.onerror = reject; r.readAsDataURL(blob); });
 
 // The lists a new piece is filed on: one line of words, a middle dot between.
-function listSelector(selected, onNew) {
+// "New list" stands first (SED-1015, as in the apps): `born` are the lists
+// named in this very sheet, the last first, beside the word.
+function listSelector(selected, born, onNamed) {
   const box = el("div", "wlistsel");
   box.appendChild(el("div", "wlabel", W.addToLists));
   const row = el("div", "wchips");
-  const lists = me.lists.filter((l) => !l.isMain);
-  lists.forEach((l, i) => {
-    if (i) row.appendChild(el("span", "wdot", "·"));
+  const all = me.lists.filter((l) => !l.isMain);
+  const lists = born.map((id) => all.find((l) => l.id === id)).filter(Boolean).concat(all.filter((l) => !born.includes(l.id)));
+  row.appendChild(newListWord(box, onNamed));
+  lists.forEach((l) => {
+    row.appendChild(el("span", "wdot", "·"));
     const b = el("button", "wchip" + (selected.has(l.id) ? " on" : "")); b.type = "button";
     if (l.isPrivate) b.appendChild(lockIcon());
     b.appendChild(el("span", null, l.name));
     b.addEventListener("click", () => { if (selected.has(l.id)) selected.delete(l.id); else selected.add(l.id); b.classList.toggle("on", selected.has(l.id)); });
     row.appendChild(b);
   });
-  if (lists.length) row.appendChild(el("span", "wdot", "·"));
-  const nb = el("button", "wchip soft", W.newList); nb.type = "button"; nb.addEventListener("click", onNew); row.appendChild(nb);
   box.appendChild(row);
   return box;
+}
+
+// The word that becomes a field in the line: Enter, or leaving the field,
+// names the list, visible to her circle like any list. A name she already has
+// is that list. `host.naming` is the list on its way, so that a piece added
+// in the same breath waits for it.
+function newListWord(host, onNamed) {
+  const word = el("button", "wchip soft wnew", W.newList); word.type = "button";
+  word.addEventListener("click", () => {
+    const name = textInput("", W.nameIt, { caps: "words" }); name.className = "wname"; name.enterKeyHint = "done"; name.maxLength = 80;
+    name.setAttribute("aria-label", W.newList);
+    const fit = () => { name.style.width = Math.max(10, name.value.length + 1) + "ch"; };
+    let over = false;
+    const giveBack = () => { over = true; host.naming = null; const err = host.querySelector(".wnote"); if (err) err.remove(); name.replaceWith(word); };
+    const commit = () => {
+      if (over) return; over = true;
+      const n = name.value.trim();
+      if (!n) { giveBack(); return; }
+      name.readOnly = true;
+      const same = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
+      const known = me.lists.find((l) => !l.isMain && same(String(l.name || "").trim(), n));
+      host.naming = (known ? Promise.resolve(known) : saveList({ name: n, isMain: false, isPrivate: false }))
+        .then((l) => onNamed(l, !known))
+        .catch((e) => {
+          over = false; name.readOnly = false;
+          let err = host.querySelector(".wnote");
+          if (!err) { err = el("div", "wnote"); host.appendChild(err); }
+          err.textContent = String(e && (e.message || e));
+          throw e;
+        });
+      host.naming.catch(() => {});
+    };
+    name.addEventListener("input", fit); fit();
+    name.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); commit(); }
+      else if (e.key === "Escape") { e.stopPropagation(); giveBack(); word.focus(); }
+    });
+    name.addEventListener("blur", commit);
+    word.replaceWith(name);
+    name.focus({ preventScroll: true });
+  });
+  return word;
 }
 
 // ---------------------------------------------------------------------------
@@ -937,7 +981,11 @@ function openAddSheet() {
       if (draft.blocked) wrap.appendChild(el("div", "wnote", W.cantRead));
       wrap.appendChild(card);
       let sel = null;
-      const renew = () => { const n = listSelector(selected, () => newListInline(n, async (created) => { selected.add(created.id); const next = renew(); n.replaceWith(next); })); return n; };
+      const born = [];
+      const renew = () => {
+        const n = listSelector(selected, born, (l, isNew) => { if (isNew) born.unshift(l.id); selected.add(l.id); sel = renew(); n.replaceWith(sel); });
+        return n;
+      };
       sel = renew();
       wrap.appendChild(sel);
       setState(wrap);
@@ -950,7 +998,7 @@ function openAddSheet() {
         // No price, no publishing (Agathe, 20/11), as in the apps.
         if (!(read2.pa > 0)) { notes.textContent = W.noPrice; card.querySelector("input[inputmode=decimal]").focus(); return; }
         add.disabled = true; add.textContent = "…";
-        try { await savePiece(Object.assign({}, draft, read2), selected); closeSheet(); }
+        try { if (sel.naming) await sel.naming; await savePiece(Object.assign({}, draft, read2), selected); closeSheet(); }
         catch (e) { add.disabled = false; add.textContent = already ? W.addAnyway : W.addToWishlist; notes.textContent = String(e && (e.message || e)); }
       });
       if (draft.storefront) notes.textContent = W.storefront; else if (!draft.i && !draft.photo) notes.textContent = W.noPhoto; else if (!(draft.pa > 0)) notes.textContent = W.noPrice;
