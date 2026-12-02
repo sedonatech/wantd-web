@@ -15,7 +15,7 @@ const W = words("W", {
   sortDefault: "Default", sortNewest: "Newest first", sortOldest: "Oldest first", sortPriceUp: "Ascending price", sortPriceDown: "Descending price",
   grid2: "Grid (2 per row)", grid4: "Grid (4 per row)", grid5: "Grid (5 per row)", gridView: "Grid view",
   priceToCheck: "Price to check", onTheirWay: "Your wants are on their way from iCloud.", nothingHere: "Nothing on this list yet.", firstWant: "Add your first want with this plus.",
-  addTitle: "Add a want", addSubtitle: "Paste any product link", shopPrompt: "Or type a shop, like rolex.com", paste: "Paste",
+  addTitle: "Add a want", addSubtitle: "Paste any product link", shopPrompt: "Or type a shop, like sephora.fr", paste: "Paste",
   reading: "Reading the page…", cantRead: "Couldn't read this link", badLink: "Please paste a valid product link.",
   productName: "Product name", namePrompt: "e.g. Wide-leg trousers", storeOrBrand: "Store or brand", storePrompt: "ASOS, Sephora…", amount: "Amount", currency: "Currency", select: "Select",
   note: "Personal note", notePrompt: "Size, color, comment…", addToLists: "Add to lists", newList: "New list",
