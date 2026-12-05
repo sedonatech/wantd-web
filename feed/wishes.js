@@ -1581,9 +1581,6 @@ function budgetSheet(amounts, budget, onApply) {
     for (const [thumb, set, label] of [[thumbLo, setLo, W.from], [thumbHi, setHi, W.to]]) {
       thumb.tabIndex = 0; thumb.setAttribute("role", "slider"); thumb.setAttribute("aria-label", label);
       thumb.setAttribute("aria-valuemin", "0"); thumb.setAttribute("aria-valuemax", String(Math.round(span)));
-      // As the app's DragGesture(minimumDistance: 0): the value follows the finger.
-      thumb.addEventListener("pointerdown", (e) => { e.preventDefault(); thumb.setPointerCapture(e.pointerId); thumb.focus({ preventScroll: true }); set(valueAt(e.clientX)); });
-      thumb.addEventListener("pointermove", (e) => { if (thumb.hasPointerCapture(e.pointerId)) set(valueAt(e.clientX)); });
       thumb.addEventListener("keydown", (e) => {
         const cur = thumb === thumbLo ? lo : hi, step = span / 100, big = span / 10;
         const fwd = rtl() ? "ArrowLeft" : "ArrowRight", back = rtl() ? "ArrowRight" : "ArrowLeft";
@@ -1592,6 +1589,31 @@ function budgetSheet(amounts, budget, onApply) {
         e.preventDefault(); set(next);
       });
     }
+    // One drag on the whole track, as the app's since SED-1014 (Floflo, 30 Nov:
+    // "je ne peux pas descendre le curseur"): each thumb had its own, and once
+    // From was pushed against To the finger always fell on To, drawn on top,
+    // which cannot go below From. The nearest thumb answers; when they touch,
+    // the finger's way chooses: back is From, forward is To.
+    let moving = null, startX = 0;
+    const pick = (which) => { moving = which; (which === "lo" ? thumbLo : thumbHi).focus({ preventScroll: true }); };
+    slider.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); slider.setPointerCapture(e.pointerId); startX = e.clientX; moving = null;
+      const v = valueAt(e.clientX), w = slider.getBoundingClientRect().width;
+      if ((hi - lo) / span * w < 23.2) return;   // touching: the first move decides
+      pick(Math.abs(v - lo) <= Math.abs(v - hi) ? "lo" : "hi");
+      (moving === "lo" ? setLo : setHi)(v);
+    });
+    slider.addEventListener("pointermove", (e) => {
+      if (!slider.hasPointerCapture(e.pointerId)) return;
+      if (!moving) {
+        const dx = (e.clientX - startX) * (rtl() ? -1 : 1);
+        if (Math.abs(dx) < 2) return;
+        pick(dx < 0 ? "lo" : "hi");
+      }
+      (moving === "lo" ? setLo : setHi)(valueAt(e.clientX));
+    });
+    const release = () => { moving = null; };
+    slider.addEventListener("pointerup", release); slider.addEventListener("pointercancel", release);
     draw(false);
     const foot = el("div", "bfoot");
     const reset = el("button", "glass", W.reset); reset.type = "button";

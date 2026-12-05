@@ -573,6 +573,7 @@
   .wbudget .arrow { width: 11.3px; height: 9px; margin-top: 3.57px; stroke: var(--ink-soft); opacity: 0.6; fill: none; stroke-width: 1.05; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
   [dir="rtl"] .wbudget .arrow { transform: scaleX(-1); }
   .wslider { position: relative; height: 22px; margin-top: 13.17px; touch-action: none; }
+  .wslider::before { content: ""; position: absolute; inset: -11px -12px; }   /* a 44-point target, as the app's */
   .wslider .track, .wslider .fill { position: absolute; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 1.5px; }
   .wslider .track { inset-inline: 0; background: color-mix(in srgb, var(--ink-soft) 18%, transparent); }
   .wslider .fill { background: var(--ink); }
@@ -2383,7 +2384,7 @@ REGULAR.addEventListener("change", () => {
 });
 </script>
 <script src="/feed/account.js?v=9"></script>
-<script src="/feed/wishes.js?v=43"></script>
+<script src="/feed/wishes.js?v=44"></script>
 <script src="/feed/friends.js?v=21"></script>
 </body>
 </html>
