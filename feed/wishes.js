@@ -20,7 +20,7 @@ const W = words("W", {
   productName: "Product name", namePrompt: "e.g. Wide-leg trousers", storeOrBrand: "Store or brand", storePrompt: "ASOS, Sephora…", amount: "Amount", currency: "Currency", select: "Select",
   note: "Personal note", notePrompt: "Size, color, comment…", addToLists: "Add to lists", newList: "New list",
   addToWishlist: "Add to wishlist", addAnyway: "Add anyway", already: "Already Wantd.",
-  storefront: "This link is the whole shop. Share the product's own page.", noPhoto: "Every want needs its photo.", noPrice: "Every want needs its price.", forTotal: (t) => ` for ${t}`, visEveryone: "Everyone", visFriends: "Friends", visOnlyMe: "Only me",
+  storefront: "This link is the whole shop. Share the product's own page.", instagram: "Instagram links can't be added. Add the shop's own page.", wrongPrice: "This price looks wrong.", noPhoto: "Every want needs its photo.", noPrice: "Every want needs its price.", forTotal: (t) => ` for ${t}`, visEveryone: "Everyone", visFriends: "Friends", visOnlyMe: "Only me",
   newListTitle: "A new list.", nameIt: "Name it", visible: "Visible to your circle.", privateOnlyYou: "Private. Only you can see it.", create: "Create",
   editWant: "Edit want", save: "Save", cancel: "Cancel", delete: "Delete", unwant: "Unwant",
   deleteAsk: "Delete this want?", deleteBody: "It will leave your wishlist for good.", unwantAsk: "Unwant this?", unwantBody: "It leaves your wishlist, and your want mark comes off everywhere.",
@@ -866,6 +866,24 @@ function downsample(file, max) {
 }
 const blobBase64 = (blob) => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(",")[1]); r.onerror = reject; r.readAsDataURL(blob); });
 
+/// Instagram is not a shop (SED-829, Agathe 30/11/2026): a post, a reel or a
+/// profile is refused at once. Its link redirector leads to a shop and stays.
+function isInstagram(u) {
+  let h; try { h = new URL(String(u).trim()).hostname.toLowerCase(); } catch (e) { return false; }
+  if (h === "l.instagram.com") return false;
+  return h === "instagram.com" || h.endsWith(".instagram.com") || h === "instagr.am";
+}
+
+/// A price no piece has, as the apps judge it: more than a million dollars'
+/// worth, or more than a hundred billion when the rate is unknown.
+function looksImpossible(amount, currency) {
+  if (!isFinite(amount)) return true;
+  const code = String(currency || "").toUpperCase();
+  if (code === "USD") return amount > 1e6;
+  if (rates && rates[code] > 0) return amount / rates[code] > 1e6;
+  return amount > 1e11;
+}
+
 // The lists a new piece is filed on: one line of words, a middle dot between.
 // "New list" stands first (SED-1015, as in the apps): `born` are the lists
 // named in this very sheet, the last first, beside the word.
@@ -959,6 +977,8 @@ function openAddSheet() {
       const t = firstLink(url.value);
       if (!t) { const e = el("div", "werror", W.badLink); setState(e); return; }
       if (url.value.trim() !== t) url.value = t;
+      // Instagram is not a shop (SED-829, as in the apps): said at once, nothing read.
+      if (isInstagram(t)) { setState(el("div", "werror", W.instagram)); return; }
       if (reading) return; reading = true;
       const r = el("div", "wreading"); r.innerHTML = '<span class="spin"></span>'; r.appendChild(el("span", null, W.reading)); setState(r);
       let read = null;
@@ -997,6 +1017,7 @@ function openAddSheet() {
         if (!read2.i && !read2.photo) { notes.textContent = W.noPhoto; return; }
         // No price, no publishing (Agathe, 20/11), as in the apps.
         if (!(read2.pa > 0)) { notes.textContent = W.noPrice; card.querySelector("input[inputmode=decimal]").focus(); return; }
+        if (looksImpossible(read2.pa, read2.pc || draft.pc)) { notes.textContent = W.wrongPrice; card.querySelector("input[inputmode=decimal]").focus(); return; }
         add.disabled = true; add.textContent = "…";
         try { if (sel.naming) await sel.naming; await savePiece(Object.assign({}, draft, read2), selected); closeSheet(); }
         catch (e) { add.disabled = false; add.textContent = already ? W.addAnyway : W.addToWishlist; notes.textContent = String(e && (e.message || e)); }
