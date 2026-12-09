@@ -1840,6 +1840,7 @@ function setMadeFor(value) {
   if (next === madeFor) return;
   madeFor = next;
   try { localStorage.setItem(MADE_FOR_KEY, next); } catch (e) {}
+  try { if (window.Wishes && window.Wishes.keepMadeFor) window.Wishes.keepMadeFor(next); } catch (e) {}
   side.down = false;
   paintMadeFor();
   if (search.open && search.q) runSearch(search.q);
@@ -2391,8 +2392,8 @@ REGULAR.addEventListener("change", () => {
   if (store.host) { storeWall.reset(); storeWall.add(store.items, {}); }
 });
 </script>
-<script src="/feed/account.js?v=9"></script>
-<script src="/feed/wishes.js?v=45"></script>
+<script src="/feed/account.js?v=10"></script>
+<script src="/feed/wishes.js?v=46"></script>
 <script src="/feed/friends.js?v=21"></script>
 </body>
 </html>

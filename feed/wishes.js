@@ -256,7 +256,7 @@ async function load() {
         }
         profilesRead = profR && profR.map((r) => {
           const x = r.fields || {}; const asset = x.avatarAsset && x.avatarAsset.value && x.avatarAsset.value.downloadURL;
-          return { b: (x.birthday && x.birthday.value) || null, h: (x.handle && x.handle.value) || "", n: (x.displayName && x.displayName.value) || "", avatarURL: asset ? String(asset).replace("${f}", "avatar.jpg") : null, emoji: (x.avatarEmoji && x.avatarEmoji.value) || null, cu: (x.currency && x.currency.value) || null };
+          return { b: (x.birthday && x.birthday.value) || null, h: (x.handle && x.handle.value) || "", n: (x.displayName && x.displayName.value) || "", avatarURL: asset ? String(asset).replace("${f}", "avatar.jpg") : null, emoji: (x.avatarEmoji && x.avatarEmoji.value) || null, cu: (x.currency && x.currency.value) || null, mf: (x.madeFor && x.madeFor.value) || null };
         });
       }
       me.items = items.filter((it) => it.n);
@@ -311,6 +311,7 @@ async function load() {
         fr: (member && member.profile && member.profile.fr) || 0, fg: (member && member.profile && member.profile.fg) || 0,
         avatarURL: (p && p.avatarURL) || null, emoji: (p && p.emoji) || null, b: (p && p.b) || null,
         cu: (p && p.cu) || null,
+        mf: (p && p.mf) || null,
       };
     }
     me.loaded = true;
@@ -329,7 +330,7 @@ async function load() {
   // (the app's hasOnboarded), once her profile could be read again.
   if (me.loaded && !DEMO && (me.newcomer || (entering() && me.profile && me.profile.h))) openEntrance();
   else askNextShare();
-  if (me.loaded && !DEMO && !me.newcomer) followProfileMoney();
+  if (me.loaded && !DEMO && !me.newcomer) { followProfileMoney(); followProfileSide(); }
 }
 
 /// Her last Wishlist, kept in this browser like the app keeps hers on the
@@ -378,6 +379,35 @@ async function followProfileMoney() {
     }
     p.cu = VIEWER;
   } catch (e) { console.log("profile money not written", e); }
+}
+
+/// Whose pieces her feed shows belongs to her profile too (SED-1029): the
+/// profile's word becomes this browser's; a profile without one takes this
+/// browser's, once; a new word is written at once (keepMadeFor).
+const SIDE_WORDS = { w: "women", m: "men", "": "everyone" };
+const sideOfWord = (word) => word === "women" ? "w" : word === "men" ? "m" : word === "everyone" ? "" : null;
+function browserSide() { try { const k = localStorage.getItem("wantd.feed.madeFor"); return k === "w" || k === "m" ? k : ""; } catch (e) { return ""; } }
+async function writeProfileSide(word) {
+  const p = me.profile;
+  if (!p || !p.h || p.mf === word) return;
+  try {
+    if (viaBridge()) await Bridge().putProfile({ handle: p.h, displayName: p.n, madeFor: word });
+    else {
+      const got = await db().fetchRecords([{ recordName: "profile-" + p.h }]);
+      const r = got.records && got.records[0];
+      if (!r || !r.fields || v(r, "ownerID") !== me.id) return;
+      const out = await db().saveRecords([{ recordType: "Profile", recordName: r.recordName, recordChangeTag: r.recordChangeTag, fields: { madeFor: f(word, "STRING") } }]);
+      if (out.hasErrors) return;
+    }
+    p.mf = word;
+  } catch (e) { console.log("profile side not written", e); }
+}
+async function followProfileSide() {
+  const p = me.profile;
+  if (!p || !p.h) return;
+  const raw = sideOfWord(p.mf);
+  if (raw === null) return writeProfileSide(SIDE_WORDS[browserSide()]);
+  if (raw !== browserSide() && typeof setMadeFor === "function") setMadeFor(raw);
 }
 
 // ---------------------------------------------------------------------------
@@ -2585,6 +2615,8 @@ function codeScreen() {
 // ---------------------------------------------------------------------------
 let wired = false;
 window.Wishes = {
+  /// The feed's word changed: her profile keeps it (SED-1029).
+  keepMadeFor: (raw) => { if (me.loaded && !DEMO && !me.newcomer) writeProfileSide(SIDE_WORDS[raw === "w" || raw === "m" ? raw : ""]); },
   // A list her own link named opens on its tab (Agathe, 2026-11-20).
   enter(listID) {
     if (listID) pendingListID = String(listID).toUpperCase();
