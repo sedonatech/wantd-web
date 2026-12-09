@@ -213,7 +213,10 @@
      pointer, and a drag, a finger or a trackpad's sideways swipe moves it,
      then it slides on from there (Agathe, 9 Dec 2026: "je peux pas drag ou
      slide, quand je survole ça se fige"). */
-  .stores { margin: 10px -16px 0; height: 84px; overflow: hidden; position: relative; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+  /* Room for the tiles' shadow above and below, the row in the same place:
+     cut at 84, every tile's bottom edge was sliced off (Agathe, 9 Dec 2026:
+     "c'est coupé de manière moche"). */
+  .stores { margin: 4px -16px -10px; padding: 6px 0 10px; height: 100px; box-sizing: border-box; overflow: hidden; position: relative; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
   .stores .track { display: flex; gap: 10px; width: max-content; will-change: transform; }
   .stores.dragging { cursor: grabbing; }
   .stores.dragging .tile { pointer-events: none; }
