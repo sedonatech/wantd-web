@@ -42,7 +42,7 @@
   var asked = /[?&]lang=([A-Za-z-]+)/.exec(location.search);
   if (asked && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && (asked[1] === "en" || known.indexOf(asked[1]) >= 0)) pick = asked[1];
   window.WANTD_LANG = pick;
-  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=13"><\/script>');
+  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=14"><\/script>');
 })();
 </script>
 <script src="/feed/ck.js?v=1"></script>
@@ -678,6 +678,68 @@
   .wline { font-size: 13px; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; text-align: left; align-self: flex-start; padding: 2px 0; }
   .wline.soft { color: var(--ink-soft); }
   .wline.cobalt { color: var(--cobalt); }
+  /* Write to us (SED-833, SED-967): the 1 at the end of the line, Apple's own red badge, on purpose
+     the one system colour of Wantd as in the app (FounderUnreadMark). */
+  .wmenubox .wwrite { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-decoration: none; }
+  .wwrite > span:first-child { text-decoration: underline; text-underline-offset: 2px; }
+  .wunread { min-width: 20px; height: 20px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: #FF3B30; color: #fff; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; animation: cfade 0.3s ease-out; }
+  .wunread.wide { padding: 0 6px; }
+  .wunread[hidden] { display: none; }
+  @media (prefers-color-scheme: dark) { .wunread { background: #FF453A; } }
+  /* FeedbackSheet, before Agathe has ever answered: the title, the line, her words, Send. */
+  #wSheet .panel.better { display: flex; flex-direction: column; padding: 0 22px 22px; }
+  .btitle { font-size: 34px; font-weight: 600; letter-spacing: -0.9px; line-height: 1.06; color: var(--ink); white-space: pre-line; margin-top: 26px; }
+  .bline { font-size: 13px; font-weight: 400; color: var(--ink-soft); line-height: 1.35; margin-top: 18px; }
+  .bfield { display: block; width: 100%; height: 150px; margin-top: 14px; padding: 8px 5px; border: 0; background: none; resize: none; font: inherit; font-size: 17px; color: var(--ink); caret-color: var(--cobalt); }
+  .bfield::placeholder { color: var(--ink); opacity: 0.18; }
+  .bfield:focus { outline: none; }
+  .brule { height: 1px; background: color-mix(in srgb, var(--ink) 16%, transparent); transition: height 0.2s ease, background-color 0.2s ease; }
+  .brule.on { height: 2px; background: var(--cobalt); }
+  .berr { font-size: 12px; color: #8C3338; margin-top: 12px; line-height: 1.35; }
+  .bsend { width: 100%; padding: 15px 0; border-radius: 999px; background: var(--ink); color: var(--ivory); font-size: 15px; font-weight: 500; transition: opacity 0.2s ease; }
+  .bsend:disabled { opacity: 0.4; cursor: default; }
+  .bspace { flex: 1; min-height: 20px; }
+  @media (max-width: 767px) { #wSheet .panel.better { min-height: min(560px, calc(100dvh - 60px)); } }
+  /* FounderChatSheet: the wall label, Agathe's words light in cobalt, hers in a capsule barely darker
+     than the paper, the ready answers underlined, the field in a pane with its round cobalt button. */
+  #wSheet .panel.chat { display: flex; flex-direction: column; padding: 0; overflow: hidden; height: min(620px, calc(100vh - 88px)); }
+  @media (max-width: 767px) { #wSheet .panel.chat { height: max(430px, 55dvh); max-height: calc(100dvh - 16px); padding-bottom: env(safe-area-inset-bottom); transition: opacity 0.4s ease-out, transform 0.4s ease-out, bottom 0.2s ease-out; } }
+  .chead { padding: 16px 28px 14px; flex: none; }
+  .cname { font-size: 22px; font-weight: 300; letter-spacing: -0.3px; line-height: 1.2; color: var(--ink); }
+  .crole { font-size: 13px; font-weight: 500; color: var(--ink-soft); margin-top: 4px; }
+  .cbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 10px 28px 20px; display: flex; flex-direction: column; }
+  .cbody::-webkit-scrollbar { display: none; }
+  .clines { margin-top: auto; display: flex; flex-direction: column; }
+  .cvoice { font-size: 17px; font-weight: 300; letter-spacing: -0.25px; line-height: 1.38; color: var(--cobalt); padding-inline-end: 40px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  @media (prefers-color-scheme: dark) { .cvoice, .cfail p, .cretry { color: #7D97FF; } .cspin { border-color: #7D97FF; border-top-color: transparent; } }
+  .cmine { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding-inline-start: 64px; }
+  .ccap { max-width: 100%; font-size: 15px; line-height: 1.33; color: var(--ink); padding: 10px 15px; border-radius: 20px; background: color-mix(in srgb, var(--ink) 4.5%, transparent); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; transition: opacity 0.2s ease-out; }
+  @media (prefers-color-scheme: dark) { .ccap { background: color-mix(in srgb, var(--ink) 7%, transparent); } }
+  .ccap.sending { opacity: 0.6; }
+  .cretry { font-size: 12px; color: var(--cobalt); text-decoration: underline; text-underline-offset: 2px; padding: 4px 0; animation: cfade 0.2s ease-out; }
+  .creadyrow { display: flex; justify-content: flex-end; gap: 4px; margin-top: 22px; }
+  .cready { min-width: 44px; min-height: 44px; padding: 0 15px; font-size: 15px; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+  .cbody.lone { justify-content: flex-end; }
+  .cspin { width: 20px; height: 20px; margin: auto; border-radius: 50%; border: 2px solid var(--cobalt); border-top-color: transparent; animation: spin 0.9s linear infinite; }
+  .cfail { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 0 0 4px; animation: cfade 0.25s ease-out; }
+  .cfail p { font-size: 17px; font-weight: 300; letter-spacing: -0.25px; line-height: 1.35; color: var(--cobalt); }
+  .cagain { font-size: 15px; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; padding: 8px 0; }
+  .arrive { animation: cfade 0.25s ease-out; }
+  @keyframes cfade { from { opacity: 0; } to { opacity: 1; } }
+  .ccomp { flex: none; display: flex; align-items: flex-end; gap: 10px; margin: 6px 20px 10px; padding: 3px 5px 3px 0; border-radius: 26px;
+    background: var(--surface); box-shadow: 0 0 0 0.5px rgba(14,14,15,0.24), 0 2px 6px rgba(14,14,15,0.03); }
+  @media (prefers-color-scheme: dark) { .ccomp { background: color-mix(in srgb, var(--ivory) 84%, #fff); box-shadow: 0 0 0 0.5px rgba(255,255,255,0.16); } }
+  .cfield { flex: 1; min-width: 0; border: 0; background: none; resize: none; font: inherit; font-size: 15px; line-height: 20px; color: var(--ink); caret-color: var(--cobalt); padding: 10px 0 10px 20px; height: 40px; overflow-y: auto; scrollbar-width: none; }
+  [dir="rtl"] .cfield { padding: 10px 20px 10px 0; }
+  .cfield::placeholder { color: var(--ink-soft); opacity: 0.8; }
+  .cfield:focus { outline: none; }
+  @media (pointer: coarse) { .cfield { font-size: 16px; } }
+  .csend { flex: none; width: 36px; height: 36px; margin-bottom: 2px; border-radius: 50%; background: var(--cobalt); display: inline-flex; align-items: center; justify-content: center; transition: opacity 0.2s ease-out; }
+  .csend svg { width: 14px; height: 14px; stroke: #fff; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  [dir="rtl"] .csend svg { transform: scaleX(-1); }
+  .csend:disabled { opacity: 0.4; cursor: default; }
+  .csend:not(:disabled):active { transform: scale(0.94); }
+  @media (prefers-reduced-motion: reduce) { .arrive, .cfail, .cretry, .wunread { animation: none; } .cspin { animation: none; opacity: 0.5; } }
   /* Who sees a list, three words on one line, as the app's VisibilityChoice (SED-985, SED-964). */
   .wvis { display: flex; gap: 14px; margin-top: 10px; }
   .wvis button { border: 0; background: none; font: inherit; font-size: 13px; font-weight: 300; color: var(--ink-soft); padding: 6px 0; cursor: pointer; }
@@ -897,7 +959,7 @@
         <button type="button" class="icon-btn" id="wShare"><svg viewBox="0 0 16 16"><path d="M8 10V2.5M5.2 5.2 8 2.4l2.8 2.8M4.5 7.5H4a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1h-.5"/></svg><span class="wcopied" id="wCopied" hidden></span></button>
         <div class="wmenu">
           <button type="button" class="icon-btn" id="wMenu" aria-label="Menu"><svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
-          <div class="wmenubox" id="wMenuBox" hidden><button type="button" class="wline" id="wEditProfile"></button><button type="button" class="wline" id="wPrivacy"></button><button type="button" class="wline" id="wTerms"></button><button type="button" class="wline soft" id="wSignOut"></button><div id="ckSignOut" class="ckhidden"></div></div>
+          <div class="wmenubox" id="wMenuBox" hidden><button type="button" class="wline wwrite" id="wWriteUs"><span id="wWriteUsText"></span><span class="wunread" id="wUnread" hidden></span></button><button type="button" class="wline" id="wEditProfile"></button><button type="button" class="wline" id="wPrivacy"></button><button type="button" class="wline" id="wTerms"></button><button type="button" class="wline soft" id="wSignOut"></button><div id="ckSignOut" class="ckhidden"></div></div>
         </div>
       </div>
       <div class="wtabs" id="wTabs"></div>
@@ -2392,8 +2454,8 @@ REGULAR.addEventListener("change", () => {
   if (store.host) { storeWall.reset(); storeWall.add(store.items, {}); }
 });
 </script>
-<script src="/feed/account.js?v=10"></script>
-<script src="/feed/wishes.js?v=46"></script>
+<script src="/feed/account.js?v=11"></script>
+<script src="/feed/wishes.js?v=47"></script>
 <script src="/feed/friends.js?v=21"></script>
 </body>
 </html>

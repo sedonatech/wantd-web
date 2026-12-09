@@ -50,6 +50,11 @@ const W = words("W", {
   inbox: "Check your inbox.", codeLine: (e) => `The code we sent to ${e}. It works for 10 minutes.`, codePrompt: "6 digits", codeAgain: "Send another code", otherEmail: "Another email", back: "Back",
   codeWrong: "That's not the code. Try again.", codeExpired: "This code has expired. Send another one.", emailBad: "That doesn't look like an email address.", tooMany: "Too many codes asked. Wait a quarter of an hour.",
   unreachable: "Couldn't reach Wantd. Check your connection and try again.", googleFailed: "Google didn't let you in this time. Try again.",
+  writeToUs: "Write to us", founderOf: "Founder of Wantd", writeToAgathe: "Write to Agathe", tellMore: "Tell me more", send: "Send",
+  chatFailed: "Your conversation did not open. Check your connection.", tryAgain: "Try again", notSent: "Not sent. Try again", answersAgathe: "Answers Agathe",
+  unreadN: (n) => `${n.toLocaleString(LOCALE)} ${n === 1 ? "new message" : "new messages"}`,
+  betterTitle: "Make Wantd\nbetter.", betterLine: "What is missing, what annoyed you, what you wish it did. We read everything.", writeItHere: "Write it here",
+  notThrough: "That did not go through. Check your connection and try again.", sendingDots: "Sending...",
 });
 
 const FOUNDER = "_e4a756c55355bc6245fe776aede18bbb";
@@ -317,6 +322,7 @@ async function load() {
     me.loaded = true;
     me.fromSnapshot = false;
     keepSnapshot();
+    chatRefresh();
   } catch (e) {
     console.log("wishes load failed", e);
     // Her last list stays on screen when the refresh fails; the error only
@@ -761,7 +767,8 @@ function openSheet(build) {
   closeSheet(true);
   const root = $("wSheet"), panel = $("wSheetPanel");
   panel.innerHTML = '<div class="grab"></div>';
-  panel.classList.remove("budget", "mfsheet"); root.classList.remove("budget");
+  panel.classList.remove("budget", "mfsheet", "chat", "better"); root.classList.remove("budget");
+  panel.style.bottom = ""; chat.paint = null;
   build(panel);
   root.classList.add("on");
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("in")));
@@ -1579,6 +1586,7 @@ function wireControls() {
   $("wMenu").addEventListener("click", () => { const m = $("wMenuBox"); m.hidden = !m.hidden; });
   $("wShare").setAttribute("aria-label", W.share);
   $("wShare").addEventListener("click", shareMine);
+  $("wWriteUsText").textContent = W.writeToUs; $("wWriteUs").addEventListener("click", openWriteToUs);
   $("wEditProfile").textContent = W.editProfile; $("wEditProfile").addEventListener("click", () => openProfileSheet(false));
   $("wPrivacy").textContent = W.privacy; $("wPrivacy").addEventListener("click", () => openLegal("privacy"));
   $("wTerms").textContent = W.terms; $("wTerms").addEventListener("click", () => openLegal("terms"));
@@ -1973,6 +1981,390 @@ async function saveProfile(p, draft, preview) {
     return "error";
   }
 }
+
+// ---------------------------------------------------------------------------
+// Write to us (SED-833, SED-967): the app's FounderChat, and its two sheets.
+// Before Agathe has ever answered, "Write to us" opens the app's
+// FeedbackSheet ("Make Wantd better."); once she has, FounderChatSheet, her
+// conversation with Agathe. Apple: as on the iPhone, a ChatKey record she
+// creates herself proves her to the worker's /chat/thread (the secret stays
+// in this browser, only its hash travels as a name), and the 1 is the
+// ChatPing read from iCloud, trusted only when Agathe wrote it. Google and
+// email: the bridge's /v1/chat and /v1/chat/thread, as on Android. Her lines
+// are Feedback records either way.
+// ---------------------------------------------------------------------------
+const CHAT_BASE = "https://wantd-reserve.wantd-reserve.workers.dev";
+const CHAT_PREFIX = "wantd.founderchat.";
+const CHAT_CACHE = CHAT_PREFIX + "v1";
+const chatSecretKey = (o) => CHAT_PREFIX + "secret." + o;
+const chatProvenKey = (o) => CHAT_PREFIX + "proven." + o;
+const chat = {
+  owner: null, unread: 0, hasConversation: false,
+  lines: [],          // { id, fromFounder, text, at, state: "sent" | "sending" | "failed", key, asks }
+  phase: "idle",      // idle, opening, ready, failed
+  saidNo: false,      // she touched No and has not written yet: the field asks for her words
+  paint: null,        // the open sheet's painter
+};
+const chatKey = (l) => l.key || l.id;
+/// Agathe's last words ask for a yes and nothing came after them.
+const askedYes = () => { const last = chat.lines[chat.lines.length - 1]; return last && last.fromFounder && last.asks === "yes" ? last : null; };
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, val) => { try { localStorage.setItem(k, val); } catch (e) {} };
+const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) {} };
+
+(function restoreChat() {
+  try {
+    const c = JSON.parse(lsGet(CHAT_CACHE) || "null");
+    if (!c || !c.owner) return;
+    chat.owner = c.owner; chat.unread = c.unread || 0; chat.hasConversation = !!c.hasConversation;
+    // A line caught mid-send by a closed page did not make it.
+    chat.lines = (c.lines || []).map((l) => Object.assign({}, l, { state: l.state === "sending" ? "failed" : (l.state || "sent") }));
+  } catch (e) {}
+})();
+function saveChat() {
+  if (!chat.owner) return;
+  lsSet(CHAT_CACHE, JSON.stringify({ owner: chat.owner, unread: chat.unread, hasConversation: chat.hasConversation, lines: chat.lines }));
+}
+/// Another account in this browser starts from nothing.
+function adoptChat(owner) {
+  if (chat.owner === owner) return;
+  if (chat.owner) { chat.lines = []; chat.unread = 0; chat.hasConversation = false; chat.phase = "idle"; }
+  chat.owner = owner;
+}
+/// She signed out: her conversation and her key do not stay in this browser.
+function forgetChatHere() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith(CHAT_PREFIX)) localStorage.removeItem(k); } catch (e) {}
+  chat.owner = null; chat.lines = []; chat.unread = 0; chat.hasConversation = false; chat.phase = "idle";
+  paintChatMark();
+}
+
+/// The 1 at the end of "Write to us", as in the app's menu.
+function paintChatMark() {
+  const mark = $("wUnread");
+  if (!mark) return;
+  const n = me.id && chat.owner === me.id ? chat.unread : 0;
+  mark.hidden = n <= 0;
+  mark.textContent = n > 99 ? "99+" : String(n);
+  mark.classList.toggle("wide", n > 9);
+  if (n > 0) mark.setAttribute("aria-label", W.unreadN(n)); else mark.removeAttribute("aria-label");
+}
+
+/// Written by the server key, which acts as Agathe's own user.
+const isFounders = (r) => { const by = r && r.created && r.created.userRecordName; return by === FOUNDER || (me.id === FOUNDER && by === "__defaultOwner__"); };
+
+/// One small read when her list loads and on every return: the ping, never the words.
+async function chatRefresh() {
+  if (!me.id || DEMO) return;
+  const owner = me.id;
+  adoptChat(owner);
+  try {
+    if (viaBridge()) {
+      const r = await Bridge().chat();
+      if (owner !== me.id) return;
+      chat.hasConversation = r.hasConversation; chat.unread = r.unread;
+    } else {
+      let res;
+      try { res = await db().fetchRecords([{ recordName: "chatping-" + owner }], { desiredKeys: ["recipientID", "unread"] }); }
+      catch (e) { res = { records: [], errors: [e] }; }
+      if (owner !== me.id) return;
+      const r = res.records && res.records[0];
+      if (r && r.fields) {
+        if (!isFounders(r) || v(r, "recipientID") !== owner) return;
+        chat.hasConversation = true; chat.unread = Math.max(0, Number(v(r, "unread")) || 0);
+      } else {
+        const err = res.errors && res.errors[0];
+        if (!(err && err.ckErrorCode === "NOT_FOUND")) return;   // offline: the last known state stays
+        chat.hasConversation = false; chat.unread = 0;
+      }
+    }
+  } catch (e) { return; }
+  saveChat();
+  paintChatMark();
+}
+
+// The key: 32 random bytes, base64url without padding, and its ChatKey record.
+function newChatSecret() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function sha256hex(s) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function provenSecret(owner) {
+  let secret = lsGet(chatSecretKey(owner));
+  if (secret && lsGet(chatProvenKey(owner)) === "1") return secret;
+  if (!secret) { secret = newChatSecret(); lsSet(chatSecretKey(owner), secret); }
+  const name = "chatkey-" + await sha256hex(secret);
+  let out;
+  try { out = await db().saveRecords([{ recordType: "ChatKey", recordName: name, fields: { ownerID: f(owner, "STRING") } }]); }
+  catch (e) { out = { hasErrors: true, errors: [e] }; }
+  // Made by an earlier attempt whose answer was lost: it is ours.
+  if (out.hasErrors && !out.errors.every((e) => e && (e.ckErrorCode === "CONFLICT" || /exist/i.test(e.reason || "")))) {
+    throw new Error("chatkey " + out.errors.map((e) => e && (e.ckErrorCode || e.message)).join(", "));
+  }
+  lsSet(chatProvenKey(owner), "1");
+  return secret;
+}
+const chatLineOf = (r) => ({ id: String(r.id), fromFounder: r.from === "founder", text: String(r.text || ""), at: Number(r.at) || 0, state: "sent", asks: r.asks || null });
+async function fetchChatThread(owner, retried) {
+  if (viaBridge()) return (await Bridge().chatThread()).map(chatLineOf);
+  const secret = await provenSecret(owner);
+  const res = await fetch(CHAT_BASE + "/chat/thread", { headers: { Authorization: "Bearer " + secret }, cache: "no-store" });
+  // The key is not known (removed with an old account): a new one, once.
+  if (res.status === 401 && !retried) {
+    lsDel(chatProvenKey(owner)); lsDel(chatSecretKey(owner));
+    return fetchChatThread(owner, true);
+  }
+  if (res.status !== 200) throw new Error("chat thread " + res.status);
+  return ((await res.json()).lines || []).map(chatLineOf);
+}
+
+/// Reads the conversation (and clears the 1 on every device she has).
+async function chatOpen() {
+  const owner = me.id;
+  if (!owner) return;
+  adoptChat(owner);
+  if (!chat.lines.length) { chat.phase = "opening"; if (chat.paint) chat.paint(); }
+  try {
+    if (DEMO) { chat.phase = "ready"; if (chat.paint) chat.paint(); return; }
+    const fresh = await fetchChatThread(owner);
+    if (owner !== me.id) return;
+    const freshIDs = new Set(fresh.map((l) => l.id));
+    // A line already on screen keeps its key, whatever its id became.
+    const keys = new Map(chat.lines.map((l) => [l.id, chatKey(l)]));
+    for (const l of fresh) { const k = keys.get(l.id); if (k && k !== l.id) l.key = k; }
+    // Lines still on their way (or that failed) stay at the end.
+    const local = chat.lines.filter((l) => l.state !== "sent" && !freshIDs.has(l.id));
+    chat.lines = fresh.concat(local);
+    chat.unread = 0;
+    if (fresh.some((l) => l.fromFounder)) chat.hasConversation = true;
+    chat.phase = "ready";
+    saveChat();
+  } catch (e) {
+    console.log("conversation did not open", e);
+    chat.phase = chat.lines.length ? "ready" : "failed";
+  }
+  paintChatMark();
+  if (chat.paint) chat.paint();
+}
+
+/// A Feedback record in her name, like every word written to us: its record
+/// name once it reached Agathe, null when it did not.
+async function sendFeedbackNamed(text) {
+  try {
+    if (DEMO) { await new Promise((r) => setTimeout(r, 700)); return "feedback-" + crypto.randomUUID().toUpperCase(); }
+    if (viaBridge()) { const r = await Bridge().feedback(text); return (r && r.recordName) || "feedback-sent-" + crypto.randomUUID().toUpperCase(); }
+    const name = "feedback-" + crypto.randomUUID().toUpperCase();
+    const out = await db().saveRecords([{ recordType: "Feedback", recordName: name,
+      fields: { text: f(text, "STRING"), senderID: f(me.id || "", "STRING"), senderHandle: f((me.profile && me.profile.h) || "", "STRING"), appVersion: f("web", "STRING"), sentAt: f(Date.now(), "TIMESTAMP") } }]);
+    if (out.hasErrors) throw new Error(out.errors.map((e) => e.ckErrorCode).join(", "));
+    return (out.records && out.records[0] && out.records[0].recordName) || name;
+  } catch (e) {
+    console.log("feedback not sent", e);
+    return null;
+  }
+}
+/// Her line staged at once, then delivered.
+function chatStage(text) {
+  const words = String(text).trim();
+  if (!words || !me.id) return null;
+  adoptChat(me.id);
+  const line = { id: "local-" + crypto.randomUUID().toUpperCase(), fromFounder: false, text: words, at: Date.now(), state: "sending" };
+  chat.lines.push(line);
+  return line;
+}
+async function chatDeliver(line) {
+  const name = await sendFeedbackNamed(line.text);
+  const l = chat.lines.find((x) => x.id === line.id);
+  if (l) {
+    if (name) { l.key = chatKey(l); l.id = name; l.state = "sent"; } else l.state = "failed";
+  }
+  saveChat();
+  if (chat.paint) chat.paint();
+  return !!name;
+}
+async function chatRetry(line) {
+  const l = chat.lines.find((x) => x.id === line.id);
+  if (!l || l.state !== "failed") return;
+  l.state = "sending";
+  if (chat.paint) chat.paint();
+  await chatDeliver(l);
+}
+
+/// "Write to us": the conversation once Agathe has answered, else the page
+/// to write to us.
+function openWriteToUs() {
+  $("wMenuBox").hidden = true;
+  if (!me.id) return;
+  if (chat.owner === me.id && chat.hasConversation) openChatSheet(); else openFeedbackSheet();
+}
+
+/// FeedbackSheet: "Make Wantd better.", her words, Send.
+function openFeedbackSheet() {
+  let sending = false;
+  openSheet((panel) => {
+    panel.classList.add("better");
+    panel.appendChild(el("h2", "btitle", W.betterTitle));
+    panel.appendChild(el("p", "bline", W.betterLine));
+    const area = el("textarea", "bfield"); area.placeholder = W.writeItHere; area.maxLength = 4000; area.setAttribute("aria-label", W.writeItHere);
+    panel.appendChild(area);
+    const rule = el("div", "brule"); panel.appendChild(rule);
+    const err = el("p", "berr", W.notThrough); err.hidden = true; panel.appendChild(err);
+    panel.appendChild(el("div", "bspace"));
+    const go = el("button", "bsend", W.send); go.type = "button";
+    panel.appendChild(go);
+    const canSend = () => !sending && area.value.trim().length >= 3;
+    const update = () => { go.disabled = !canSend(); rule.classList.toggle("on", area.value.length > 0); };
+    area.addEventListener("input", update);
+    go.addEventListener("click", async () => {
+      if (!canSend()) return;
+      sending = true; err.hidden = true; go.textContent = W.sendingDots; update();
+      const name = await sendFeedbackNamed(area.value.trim());
+      sending = false; go.textContent = W.send;
+      if (name) { closeSheet(); return; }
+      err.hidden = false; update();
+    });
+    update();
+    setTimeout(() => { if (area.isConnected) area.focus({ preventScroll: true }); }, 350);
+  });
+}
+
+const SEND_ARROW = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7h9M7.6 3.1 11.5 7l-3.9 3.9"/></svg>';
+/// FounderChatSheet: the wall label (Agathe, Founder of Wantd), the
+/// conversation (Agathe's words light in cobalt, hers in a capsule barely
+/// darker than the paper), the ready answers under a question, the field and
+/// its round cobalt button.
+function openChatSheet() {
+  if (!me.id) return;
+  adoptChat(me.id);
+  chat.saidNo = false;
+  const shown = new Set();
+  let body, field, sendBtn, lastKey = null, poll = null;
+  openSheet((panel) => {
+    panel.classList.add("chat");
+    const head = el("div", "chead");
+    head.appendChild(el("h2", "cname", "Agathe"));
+    head.appendChild(el("p", "crole", W.founderOf));
+    panel.appendChild(head);
+    body = el("div", "cbody"); panel.appendChild(body);
+    const comp = el("div", "ccomp");
+    field = el("textarea", "cfield"); field.rows = 1; field.maxLength = 4000; field.enterKeyHint = "send";
+    sendBtn = el("button", "csend"); sendBtn.type = "button"; sendBtn.setAttribute("aria-label", W.send); sendBtn.innerHTML = SEND_ARROW;
+    comp.append(field, sendBtn); panel.appendChild(comp);
+  });
+  const panel = $("wSheetPanel");
+  const canSend = () => !!field.value.trim() && !!me.id;
+  const grow = () => {
+    field.style.height = "auto";
+    const line = parseFloat(getComputedStyle(field).lineHeight) || 20;
+    field.style.height = Math.min(field.scrollHeight, line * 5 + 20) + "px";
+  };
+  const update = () => {
+    sendBtn.disabled = !canSend();
+    field.placeholder = chat.saidNo ? W.tellMore : W.writeToAgathe;
+    field.setAttribute("aria-label", field.placeholder);
+  };
+  const post = (words, clearsDraft) => {
+    const line = chatStage(words);
+    if (!line) return null;
+    if (clearsDraft) { field.value = ""; grow(); }
+    update(); paintChat();
+    return chatDeliver(line);
+  };
+  const send = () => { if (!canSend()) return; chat.saidNo = false; post(field.value, true); };
+  const readyWord = (word, action) => {
+    const b = el("button", "cready", word); b.type = "button";
+    b.setAttribute("aria-description", W.answersAgathe);
+    b.addEventListener("click", action);
+    return b;
+  };
+  function paintChat() {
+    if (!body || !body.isConnected) return;
+    const keep = body.scrollTop, wasAtFoot = body.scrollHeight - body.scrollTop - body.clientHeight < 24;
+    body.replaceChildren();
+    body.classList.toggle("lone", !chat.lines.length && (chat.phase === "opening" || chat.phase === "failed"));
+    if (!chat.lines.length && chat.phase === "opening") { body.appendChild(el("div", "cspin")); return; }
+    if (!chat.lines.length && chat.phase === "failed") {
+      const box = el("div", "cfail");
+      box.appendChild(el("p", null, W.chatFailed));
+      const again = el("button", "cagain", W.tryAgain); again.type = "button"; again.addEventListener("click", () => chatOpen());
+      box.appendChild(again); body.appendChild(box);
+      return;
+    }
+    const list = el("div", "clines");
+    let prev = null;
+    for (const line of chat.lines) {
+      let node;
+      if (line.fromFounder) node = el("p", "cvoice", line.text);
+      else {
+        node = el("div", "cmine");
+        node.appendChild(el("p", "ccap" + (line.state === "sending" ? " sending" : ""), line.text));
+        if (line.state === "failed") {
+          const r = el("button", "cretry", W.notSent); r.type = "button";
+          r.addEventListener("click", () => chatRetry(line));
+          node.appendChild(r);
+        }
+      }
+      node.style.marginTop = !prev ? "0" : prev.fromFounder === line.fromFounder ? (line.fromFounder ? "8px" : "6px") : "32px";
+      const k = chatKey(line);
+      if (!shown.has(k)) { node.classList.add("arrive"); shown.add(k); }
+      list.appendChild(node);
+      prev = line;
+    }
+    // No, then Yes (SED-935). A Yes becomes her capsule; a No sends nothing,
+    // it opens the field, which asks "Tell me more".
+    if (askedYes() && !chat.saidNo) {
+      const row = el("div", "creadyrow");
+      row.appendChild(readyWord(W.no, () => { chat.saidNo = true; update(); paintChat(); field.focus(); }));
+      row.appendChild(readyWord(W.yes, () => post(W.yes, false)));
+      if (!shown.has("ready-yes")) { row.classList.add("arrive"); shown.add("ready-yes"); }
+      list.appendChild(row);
+    } else shown.delete("ready-yes");
+    body.appendChild(list);
+    const last = chat.lines.length ? chatKey(chat.lines[chat.lines.length - 1]) + (askedYes() && !chat.saidNo ? "+ready" : "") : null;
+    body.scrollTop = last !== lastKey || wasAtFoot ? body.scrollHeight : keep;
+    lastKey = last;
+  }
+  chat.paint = paintChat;
+  field.addEventListener("input", () => { grow(); update(); });
+  field.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+  });
+  // The field left with nothing written: the question stands again, both answers under it.
+  field.addEventListener("blur", () => {
+    if (chat.saidNo && !field.value.trim()) setTimeout(() => { if (document.activeElement !== field) { chat.saidNo = false; update(); paintChat(); } }, 150);
+  });
+  field.addEventListener("focus", () => { body.scrollTop = body.scrollHeight; });
+  sendBtn.addEventListener("click", send);
+  // The keyboard lifts the sheet; nothing enlarges it.
+  const vv = window.visualViewport;
+  const lift = () => {
+    if (!panel.classList.contains("chat")) return;
+    panel.style.bottom = !REGULAR.matches && vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + "px" : "";
+  };
+  if (vv) { vv.addEventListener("resize", lift); vv.addEventListener("scroll", lift); }
+  update(); grow(); paintChat();
+  if (REGULAR.matches) field.focus({ preventScroll: true });
+  // Open, the conversation reads itself again every twenty seconds.
+  chatOpen();
+  poll = setInterval(() => {
+    if (!sheetOpen || !body.isConnected || chat.paint !== paintChat) {
+      clearInterval(poll);
+      if (chat.paint === paintChat) chat.paint = null;
+      if (vv) { vv.removeEventListener("resize", lift); vv.removeEventListener("scroll", lift); }
+      panel.style.bottom = "";
+      return;
+    }
+    if (!document.hidden) chatOpen();
+  }, 20000);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !me.id || DEMO) return;
+  if (chat.paint && sheetOpen) chatOpen(); else chatRefresh();
+});
+// A local try can lay a conversation on the sheet from the console.
+if (LOCAL) window.WantdChat = { state: chat, open: openChatSheet, feedback: openFeedbackSheet, mark: paintChatMark, repaint: () => chat.paint && chat.paint() };
 
 const enteringKey = () => "wantd.entering." + me.id;
 /// She began the entrance in this browser and has not opened her list yet.
@@ -2413,9 +2805,10 @@ function signedIn(identity) {
   me.loaded = false; me.items = []; me.lists = []; me.extras = {}; me.profile = null; me.pending = []; me.words = new Map(); me.asking = false; me.newcomer = false;
   me.fromSnapshot = false;
   if (me.id) restoreSnapshot();
-  else if (was) dropSnapshots();   // she signed out: nothing of hers stays here
+  else if (was) { dropSnapshots(); forgetChatHere(); }   // she signed out: nothing of hers stays here
   if (!entry.preview) closeEntrance();
   paint();
+  paintChatMark();
   if (window.riverRefresh) window.riverRefresh();
   if (me.id) load();
   // Signed out: her circle does not stay in this browser for the next person.

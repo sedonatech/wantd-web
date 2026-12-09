@@ -202,6 +202,11 @@ const Bridge = {
   withdraw: (id) => api("DELETE", `/v1/items/${id}/group-gift/contribution`),
   report: (itemID, reason) => api("POST", "/v1/reports", { itemID, reason }),
   feedback: (text) => api("POST", "/v1/feedback", { text, appVersion: "web" }),
+  /// FounderChat (SED-833), as on Android: whether Agathe ever answered her
+  /// and how many answers wait; then the conversation, oldest first, whose
+  /// reading clears the 1.
+  chat: async () => { const r = await api("GET", "/v1/chat"); return { hasConversation: r.hasConversation === true, unread: Math.max(0, Number(r.unread) || 0) }; },
+  chatThread: async () => (await api("GET", "/v1/chat/thread")).lines || [],
 };
 
 read();

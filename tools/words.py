@@ -42,6 +42,7 @@ MAP = {
         "offersYou": "%@ offers you %@.", "promiseCovers": "Their promise covers %@ of %@.", "willSee": "%@ will see the piece you chose and give it to you.",
         "leavesUntold": "It leaves your wishlist. %@ will not be told.",
         "handleAvailable": "@wtd-%@ is available.",
+        "unreadN": "%lld new messages",
     },
     "F": {
         "friendsN": "%lld friends", "share": "Share @%@", "wantsN": "%lld wants", "followersN": "%lld followers",
