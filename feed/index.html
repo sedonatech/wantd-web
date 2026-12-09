@@ -1085,6 +1085,8 @@ window.wantdAuth = { ready: false, identity: null, error: null };
 (function () {
   const s = document.createElement("script");
   s.src = WORKER + "/affiliate.js"; s.async = true;
+  // The Popular stores wait for it: built before, the row was empty.
+  s.onload = () => { try { if (river.items.length) buildStores(); } catch (e) {} };
   document.head.appendChild(s);
 })();
 function shopURL(u, meta) {
@@ -1888,9 +1890,15 @@ let storesRetry = 0;          // the one later try, after logos were missing
 let storesShown = "";         // what the row holds now, to leave it alone when nothing changed
 const LOGO_RETRY_MS = 30000;  // the worker's Retry-After on "not known yet"
 const STORES_MIN = 4;         // under that, no row
+// Partners only (Agathe, 9 Dec 2026: "dans les popular stores, il faut qu'il
+// n'y ait que les boutiques partenaires"): a piece counts when its shop is in
+// the tracked links' table. Before the table is here, no row.
 function rankedStores(items, limit) {
+  const aff = window.WantdAffiliate;
+  if (!aff) return [];
   const byDomain = new Map();
   for (const it of items) {
+    if (!aff.tracked(it.u, CHANNEL, {})) continue;
     const host = hostOf(it.u);
     if (!host || !host.includes(".") || REDIRECTORS.some((r) => host === r || host.endsWith("." + r))) continue;
     const domain = siteOf(host);
