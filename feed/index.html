@@ -209,10 +209,14 @@
   .search .clear svg { width: 8px; height: 8px; stroke: currentColor; stroke-width: 1.8; fill: none; }
 
   /* The row of shops: white tiles, 144 by 84, sliding 40 a second. */
-  .stores { margin: 10px -16px 0; height: 84px; overflow: hidden; position: relative; }
-  .stores .track { display: flex; gap: 10px; width: max-content; will-change: transform; animation: slide var(--dur, 60s) linear infinite; }
-  .stores:hover .track, .stores:focus-within .track { animation-play-state: paused; }
-  @keyframes slide { from { transform: translateX(0); } to { transform: translateX(calc(-1 * var(--set))); } }
+  /* Slid by the page itself, as the app's row: it never stops under the
+     pointer, and a drag, a finger or a trackpad's sideways swipe moves it,
+     then it slides on from there (Agathe, 9 Dec 2026: "je peux pas drag ou
+     slide, quand je survole ça se fige"). */
+  .stores { margin: 10px -16px 0; height: 84px; overflow: hidden; position: relative; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+  .stores .track { display: flex; gap: 10px; width: max-content; will-change: transform; }
+  .stores.dragging { cursor: grabbing; }
+  .stores.dragging .tile { pointer-events: none; }
   .tile {
     flex: none; width: 144px; height: 84px; border-radius: 18px;
     background: var(--tile);
@@ -220,17 +224,12 @@
     display: flex; align-items: center; justify-content: center;
     padding: 18px 16px;
   }
-  .tile img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+  .tile img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; -webkit-user-drag: none; }
   /* Too few logos to loop (fewer than a screen and a tile): the row stands
      still, one copy of each, and scrolls by hand if it overflows. */
   .stores.still { overflow-x: auto; scrollbar-width: none; }
   .stores.still::-webkit-scrollbar { display: none; }
-  .stores.still .track { animation: none; padding: 0 16px; }
-  @media (prefers-reduced-motion: reduce) {
-    .stores { overflow-x: auto; scrollbar-width: none; }
-    .stores::-webkit-scrollbar { display: none; }
-    .stores .track { animation: none; padding: 0 16px; }
-  }
+  .stores.still .track { padding: 0 16px; transform: none !important; }
 
   /* A shop's page: the chevron, the name, the count, the link. */
   .store-head { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 8px; position: relative; }
@@ -419,7 +418,6 @@
     .pill { pointer-events: auto; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); background: color-mix(in srgb, var(--surface) 80%, transparent); }
     .pill button span { padding: 10px 20px; font-size: 16px; }
     main { padding: calc(8px + env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom)); }
-    .stores .track { animation-duration: var(--dur, 60s); }
     #piece .cartel {
       top: 60px; bottom: 0; width: 100%; left: 0; transform: translate(0, 40px);
       border-radius: 22px 22px 0 0; box-shadow: var(--shadow-cartel);
@@ -2006,7 +2004,7 @@ async function buildStores(laterTry) {
     track.innerHTML = "";
     const tile = (m) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "tile"; b.setAttribute("aria-label", m.store.name);
-      const i = m.img.cloneNode(); i.alt = ""; b.appendChild(i);
+      const i = m.img.cloneNode(); i.alt = ""; i.draggable = false; b.appendChild(i);
       b.addEventListener("click", () => go({ store: m.store.domain, name: m.store.name }));
       return b;
     };
@@ -2015,12 +2013,90 @@ async function buildStores(laterTry) {
     const copies = loops ? Math.max(2, Math.ceil(window.innerWidth / oneSet) + 1) : 1;
     for (let c = 0; c < copies; c++) for (const m of marks) track.appendChild(tile(m));
     row.classList.toggle("still", !loops);
-    track.style.setProperty("--set", oneSet + "px");
-    track.style.setProperty("--dur", (oneSet / 40) + "s");   // 40 a second
     storesShown = shown;
+    marqueeRun(loops ? oneSet : 0);
   }
   row.hidden = false; label.hidden = false;
 }
+
+// The row slides 40 points a second, as the app's (StoreMarquee): never
+// stopped by the pointer; a drag, a finger or a sideways trackpad swipe moves
+// it and it slides on from where it was left. A vertical gesture stays the
+// page's scroll; a tap after a drag opens nothing. Reduced motion: still,
+// but it can be moved by hand.
+const marquee = { x: 0, set: 0, on: false, drag: null, moved: false, last: 0, raf: 0 };
+const REDUCED_MOTION = matchMedia("(prefers-reduced-motion: reduce)");
+function marqueeWrap(x) {
+  const s = marquee.set;
+  if (!s) return 0;
+  const r = x % s;
+  return r > 0 ? r - s : r;
+}
+function marqueePaint() {
+  marquee.x = marqueeWrap(marquee.x);
+  document.getElementById("track").style.transform = `translate3d(${marquee.x}px, 0, 0)`;
+}
+function marqueeTick(t) {
+  marquee.raf = 0;
+  if (!marquee.on) return;
+  const dt = marquee.last ? Math.min(0.1, (t - marquee.last) / 1000) : 0;
+  marquee.last = t;
+  if (!marquee.drag && !REDUCED_MOTION.matches && !document.getElementById("stores").hidden) {
+    marquee.x -= 40 * dt;
+    marqueePaint();
+  }
+  marquee.raf = requestAnimationFrame(marqueeTick);
+}
+function marqueeRun(set) {
+  marquee.set = set; marquee.on = set > 0; marquee.last = 0;
+  if (marquee.on) { marqueePaint(); if (!marquee.raf) marquee.raf = requestAnimationFrame(marqueeTick); }
+  else document.getElementById("track").style.transform = "";
+}
+(function () {
+  const row = document.getElementById("stores");
+  const end = () => {
+    if (!marquee.drag) return;
+    marquee.drag = null; marquee.last = 0;
+    row.classList.remove("dragging");
+  };
+  row.addEventListener("pointerdown", (e) => {
+    if (!marquee.on || e.button) return;
+    marquee.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, base: marquee.x, live: false };
+    marquee.moved = false;
+  });
+  row.addEventListener("pointermove", (e) => {
+    const d = marquee.drag;
+    if (!d || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+    if (!d.live) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      if (Math.abs(dy) > Math.abs(dx)) { marquee.drag = null; return; }   // the page's scroll
+      d.live = true; marquee.moved = true;
+      try { row.setPointerCapture(e.pointerId); } catch (err) {}
+      row.classList.add("dragging");
+    }
+    marquee.x = d.base + dx;
+    marqueePaint();
+  });
+  row.addEventListener("pointerup", end);
+  row.addEventListener("pointercancel", end);
+  row.addEventListener("lostpointercapture", end);
+  // A tap that ended a drag opens no shop.
+  row.addEventListener("click", (e) => {
+    if (!marquee.moved) return;
+    marquee.moved = false; e.preventDefault(); e.stopPropagation();
+  }, true);
+  // A trackpad's sideways swipe or a shifted wheel moves it; an up-and-down
+  // one stays the page's.
+  row.addEventListener("wheel", (e) => {
+    if (!marquee.on) return;
+    const dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
+    if (!dx || Math.abs(dx) < Math.abs(e.shiftKey ? 0 : e.deltaY)) return;
+    e.preventDefault();
+    marquee.x -= dx;
+    marqueePaint();
+  }, { passive: false });
+})();
 
 // ---------------------------------------------------------------------------
 // Search: the worker's, 60 pieces a query, a fresh wall each keystroke.
