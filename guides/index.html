@@ -141,5 +141,20 @@
     <a href="https://play.google.com/store/apps/details?id=com.sedonatech.wantd&referrer=utm_source%3Dguides%26utm_medium%3Dweb%26utm_campaign%3Dguide">Google Play</a>
   </footer>
 </div>
+<script async src="https://wantd-reserve.wantd-reserve.workers.dev/affiliate.js"></script>
+<script>
+// The shop's own address in the page becomes Wantd's tracked link as it is
+// touched (the board's armShop): its programme, else Sovrn, else itself.
+function armShop(e) {
+  var a = e.target && e.target.closest ? e.target.closest("a[data-shop]") : null;
+  if (!a || !window.WantdAffiliate) return;
+  var u = a.getAttribute("data-shop"), t = u;
+  try { t = window.WantdAffiliate.shopURL(u, a.getAttribute("data-door") || "web", { brand: a.getAttribute("data-brand") || "", name: a.getAttribute("data-name") || "" }); } catch (err) {}
+  if (t && t !== u) a.href = t;
+}
+["pointerdown", "touchstart", "mousedown", "auxclick", "focusin", "contextmenu"].forEach(function (ev) {
+  document.addEventListener(ev, armShop, { capture: true, passive: true });
+});
+</script>
 </body>
 </html>

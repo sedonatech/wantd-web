@@ -25,10 +25,12 @@ from urllib.parse import quote, urlparse
 from PIL import Image
 
 SITE = "https://wantd.sedonatech.uk"
-# Sedona Tech Ltd on Skimlinks (same id as the board). Every outbound shop
-# link goes through the wrapper, never bare: an unmonetised shop simply passes
-# through to its own page (SED-586).
-SKIMLINKS_ID = "309668X1798032"   # second application, 2026-09-21
+# Every outbound shop link is the shop's own address in the page, turned into
+# Wantd's tracked link as it is touched, by the worker's reader
+# (/affiliate.js, as on the board): the shop's own programme first, else
+# Sovrn's last resort (SED-1045, 10 December 2026), else the address itself.
+# Skimlinks refused Wantd (8 September 2026): its wrapper earned nothing.
+WORKER = "https://wantd-reserve.wantd-reserve.workers.dev"
 APP_STORE = "https://apps.apple.com/app/id6787658989"
 # Apple campaign link: the guide's channel becomes the campaign name (ct), so
 # App Store Connect can count installs per guide (pt = provider token).
@@ -106,8 +108,8 @@ def plate(src, dest):
 
 
 def shop_link(url, channel):
-    encoded = quote(url, safe="")
-    return f"https://go.skimresources.com/?id={SKIMLINKS_ID}&url={encoded}&xcust={quote(channel, safe='')}"
+    """The shop's own address; the page's script makes it Wantd's tracked link."""
+    return url
 
 
 def host(url):
@@ -245,6 +247,21 @@ FOOT = Template("""  </main>
     <a href="$googleplay">Google Play</a>
   </footer>
 </div>
+<script async src="$worker/affiliate.js"></script>
+<script>
+// The shop's own address in the page becomes Wantd's tracked link as it is
+// touched (the board's armShop): its programme, else Sovrn, else itself.
+function armShop(e) {
+  var a = e.target && e.target.closest ? e.target.closest("a[data-shop]") : null;
+  if (!a || !window.WantdAffiliate) return;
+  var u = a.getAttribute("data-shop"), t = u;
+  try { t = window.WantdAffiliate.shopURL(u, a.getAttribute("data-door") || "web", { brand: a.getAttribute("data-brand") || "", name: a.getAttribute("data-name") || "" }); } catch (err) {}
+  if (t && t !== u) a.href = t;
+}
+["pointerdown", "touchstart", "mousedown", "auxclick", "focusin", "contextmenu"].forEach(function (ev) {
+  document.addEventListener(ev, armShop, { capture: true, passive: true });
+});
+</script>
 </body>
 </html>
 """)
@@ -293,7 +310,7 @@ def render_guide(g):
           <div class="cartel">
             <p class="head"><span class="k">{n}</span><span class="maker">{escape(it['brand'])}</span></p>
             <h2 class="say">{escape(it['name'])}<span class="price">, {escape(it['price'])}</span></h2>{note}
-            <a class="shop" href="{shop}" rel="sponsored nofollow noopener" target="_blank">Shop at {escape(host(it['url']))}</a>
+            <a class="shop" href="{escape(shop)}" data-shop="{escape(shop)}" data-door="{escape(channel)}" data-brand="{escape(it['brand'])}" data-name="{escape(it['name'])}" rel="sponsored nofollow noopener" target="_blank">Shop at {escape(host(it['url']))}</a>
           </div>
         </li>""")
         product = {
@@ -330,7 +347,7 @@ def render_guide(g):
                            ask_say=escape(g.get("ask_say", "Wantd keeps every piece you want on one list, with the photo and the price. Your circle sees it, and nobody spoils the surprise.")),
                            channel=quote(channel, safe=""), appstore=APP_STORE_CAMPAIGN + quote(channel, safe=""),
                            googleplay=google_play(channel))
-    html += FOOT.substitute(appstore=APP_STORE_CAMPAIGN + quote(channel, safe=""), googleplay=google_play(channel))
+    html += FOOT.substitute(appstore=APP_STORE_CAMPAIGN + quote(channel, safe=""), googleplay=google_play(channel), worker=WORKER)
     with open(os.path.join(out_dir, "index.html"), "w") as f:
         f.write(html)
     return url, first_img
@@ -365,7 +382,7 @@ def render_index(guides):
     html += ASK.substitute(ask_title="Keep the ones you want.",
                            ask_say="Paste a link. Wantd keeps the piece, the photo and the price. Your circle sees what you truly want, and nobody spoils the surprise.",
                            channel="guides", appstore=APP_STORE, googleplay=google_play("guides"))
-    html += FOOT.substitute(appstore=APP_STORE, googleplay=google_play("guides"))
+    html += FOOT.substitute(appstore=APP_STORE, googleplay=google_play("guides"), worker=WORKER)
     with open(os.path.join(HERE, "index.html"), "w") as f:
         f.write(html)
 

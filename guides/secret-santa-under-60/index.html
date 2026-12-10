@@ -121,7 +121,7 @@
           <div class="cartel">
             <p class="head"><span class="k">1</span><span class="maker">Craighill</span></p>
             <h2 class="say">Wilson Keyring, Enameled<span class="price">, $20</span></h2>
-            <a class="shop" href="https://go.skimresources.com/?id=309668X1798032&url=https%3A%2F%2Fwww.craighill.co%2Fproducts%2Fwilson-keyring-enameled&xcust=guide-secret-santa" rel="sponsored nofollow noopener" target="_blank">Shop at craighill.co</a>
+            <a class="shop" href="https://www.craighill.co/products/wilson-keyring-enameled" data-shop="https://www.craighill.co/products/wilson-keyring-enameled" data-door="guide-secret-santa" data-brand="Craighill" data-name="Wilson Keyring, Enameled" rel="sponsored nofollow noopener" target="_blank">Shop at craighill.co</a>
           </div>
         </li>
         <li class="piece" id="p2">
@@ -129,7 +129,7 @@
           <div class="cartel">
             <p class="head"><span class="k">2</span><span class="maker">Craighill</span></p>
             <h2 class="say">Perch Bookmark<span class="price">, $18</span></h2>
-            <a class="shop" href="https://go.skimresources.com/?id=309668X1798032&url=https%3A%2F%2Fwww.craighill.co%2Fproducts%2Fperch-bookmark&xcust=guide-secret-santa" rel="sponsored nofollow noopener" target="_blank">Shop at craighill.co</a>
+            <a class="shop" href="https://www.craighill.co/products/perch-bookmark" data-shop="https://www.craighill.co/products/perch-bookmark" data-door="guide-secret-santa" data-brand="Craighill" data-name="Perch Bookmark" rel="sponsored nofollow noopener" target="_blank">Shop at craighill.co</a>
           </div>
         </li>
         <li class="piece" id="p3">
@@ -137,7 +137,7 @@
           <div class="cartel">
             <p class="head"><span class="k">3</span><span class="maker">Craighill</span></p>
             <h2 class="say">Station Money Clip<span class="price">, $38</span></h2>
-            <a class="shop" href="https://go.skimresources.com/?id=309668X1798032&url=https%3A%2F%2Fwww.craighill.co%2Fproducts%2Fstation-money-clip&xcust=guide-secret-santa" rel="sponsored nofollow noopener" target="_blank">Shop at craighill.co</a>
+            <a class="shop" href="https://www.craighill.co/products/station-money-clip" data-shop="https://www.craighill.co/products/station-money-clip" data-door="guide-secret-santa" data-brand="Craighill" data-name="Station Money Clip" rel="sponsored nofollow noopener" target="_blank">Shop at craighill.co</a>
           </div>
         </li>
         <li class="piece" id="p4">
@@ -145,7 +145,7 @@
           <div class="cartel">
             <p class="head"><span class="k">4</span><span class="maker">Craighill</span></p>
             <h2 class="say">Radial Cuff<span class="price">, $58</span></h2>
-            <a class="shop" href="https://go.skimresources.com/?id=309668X1798032&url=https%3A%2F%2Fwww.craighill.co%2Fproducts%2Fradial-cuff&xcust=guide-secret-santa" rel="sponsored nofollow noopener" target="_blank">Shop at craighill.co</a>
+            <a class="shop" href="https://www.craighill.co/products/radial-cuff" data-shop="https://www.craighill.co/products/radial-cuff" data-door="guide-secret-santa" data-brand="Craighill" data-name="Radial Cuff" rel="sponsored nofollow noopener" target="_blank">Shop at craighill.co</a>
           </div>
         </li>
       </ol>
@@ -170,5 +170,20 @@
     <a href="https://play.google.com/store/apps/details?id=com.sedonatech.wantd&referrer=utm_source%3Dguide-secret-santa%26utm_medium%3Dweb%26utm_campaign%3Dguide">Google Play</a>
   </footer>
 </div>
+<script async src="https://wantd-reserve.wantd-reserve.workers.dev/affiliate.js"></script>
+<script>
+// The shop's own address in the page becomes Wantd's tracked link as it is
+// touched (the board's armShop): its programme, else Sovrn, else itself.
+function armShop(e) {
+  var a = e.target && e.target.closest ? e.target.closest("a[data-shop]") : null;
+  if (!a || !window.WantdAffiliate) return;
+  var u = a.getAttribute("data-shop"), t = u;
+  try { t = window.WantdAffiliate.shopURL(u, a.getAttribute("data-door") || "web", { brand: a.getAttribute("data-brand") || "", name: a.getAttribute("data-name") || "" }); } catch (err) {}
+  if (t && t !== u) a.href = t;
+}
+["pointerdown", "touchstart", "mousedown", "auxclick", "focusin", "contextmenu"].forEach(function (ev) {
+  document.addEventListener(ev, armShop, { capture: true, passive: true });
+});
+</script>
 </body>
 </html>
