@@ -42,7 +42,7 @@
   var asked = /[?&]lang=([A-Za-z-]+)/.exec(location.search);
   if (asked && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && (asked[1] === "en" || known.indexOf(asked[1]) >= 0)) pick = asked[1];
   window.WANTD_LANG = pick;
-  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=14"><\/script>');
+  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=15"><\/script>');
 })();
 </script>
 <script src="/feed/ck.js?v=1"></script>
@@ -241,6 +241,16 @@
   .store-head h1 { font-family: var(--serif); font-size: 26px; font-weight: 300; font-style: italic; color: var(--ink); margin-top: 20px; text-align: center; padding: 0 36px; }
   .store-head .count { font-size: 12px; font-weight: 300; color: var(--ink-soft); }
   .store-head .open { font-size: 13px; font-weight: 400; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; margin-top: 4px; }
+  /* A partner's page (SED-857): the logo tile, the name in the house's sans,
+     the shop behind a black button, most wanted or newest. */
+  .store-head .logo { width: 144px; height: 84px; margin-top: 20px; border-radius: 18px; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,.05); border: 0.5px solid rgba(102,102,107,.1); overflow: hidden; }
+  .store-head .logo img { max-width: 112px; max-height: 48px; object-fit: contain; }
+  .store-head.partner h1 { font-family: inherit; font-style: normal; font-size: 28px; letter-spacing: -0.6px; margin-top: 12px; }
+  .store-head.partner .open { background: var(--ink); color: var(--ivory); text-decoration: none; border-radius: 999px; padding: 11px 22px; font-size: 14px; margin-top: 8px; }
+  .store-head .order { display: flex; gap: 22px; margin-top: 4px; }
+  .store-head .order button { min-height: 44px; font-size: 15px; font-weight: 300; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }
+  .store-head .order button.on { color: var(--cobalt, #0228B2); font-weight: 400; }
+  .card .rewant.tap { cursor: pointer; }
 
   /* Quiet states, in the app's words. */
   .state { text-align: center; padding-top: 48px; color: var(--ink-soft); font-size: 13px; font-weight: 300; }
@@ -391,6 +401,8 @@
   .cartel .hero .blank { width: 60%; height: 100%; background: var(--ivory-deep); border-radius: 4px; }
   .cartel .body { padding: 28px 32px 40px; }
   .cartel .maker { font-size: 14px; font-weight: 700; text-transform: uppercase; color: var(--ink); }
+  .cartel .maker.linked { cursor: pointer; display: inline-flex; gap: 5px; align-items: baseline; }
+  .cartel .maker .chev { font-weight: 400; color: var(--ink-soft); }
   .cartel .note { font-family: var(--serif); font-size: 13px; font-weight: 300; font-style: italic; color: var(--ink-soft); margin-top: 8px; white-space: pre-wrap; }
   .cartel .baseprice { font-size: 12px; font-weight: 300; color: var(--ink-soft); width: 100%; }
   .cartel .title { font-family: var(--serif); font-size: 24px; font-weight: 300; font-style: italic; color: var(--ink); line-height: 1.3; margin-top: 4px; padding-bottom: 2px; }
@@ -952,9 +964,14 @@
   <section id="store" hidden>
     <div class="store-head">
       <button type="button" class="back" id="storeBack" aria-label="Back"><svg viewBox="0 0 16 16"><path d="M10 2.5 L4.5 8 L10 13.5"/></svg></button>
+      <div class="logo" id="storeLogo" hidden></div>
       <h1 id="storeName"></h1>
       <span class="count" id="storeCount"></span>
       <a class="open" id="storeOpen" target="_blank" rel="noopener"></a>
+      <div class="order" id="storeOrder" hidden>
+        <button type="button" data-order="wanted"></button>
+        <button type="button" data-order="newest"></button>
+      </div>
     </div>
     <div id="storeState" class="state serif" hidden></div>
     <div class="wall" id="storeWall"></div>
@@ -1110,6 +1127,7 @@ const T = words("T", {
   findStores: "Find it in the stores", perL: (p) => `${p} / 1 l`, perKg: (p) => `${p} / 1 kg`, reserved: "Reserved",
   was: (p) => `was ${p}`,
   mostWanted: "Most wanted", markMostWanted: "Mark as most wanted",
+  storeWanted: "Most wanted", newest: "Newest", shopAt: (h) => `Shop ${h}`,
   madeForAsk: "What would you like to see?", women: "Women", men: "Men", everyone: "Everyone", madeForHint: "Chooses whose pieces the feed shows",
 });
 document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = T[el.dataset.t]; });
@@ -1166,7 +1184,12 @@ window.wantdAuth = { ready: false, identity: null, error: null };
   const s = document.createElement("script");
   s.src = WORKER + "/affiliate.js"; s.async = true;
   // The Popular stores wait for it: built before, the row was empty.
-  s.onload = () => { try { if (river.items.length) buildStores(); } catch (e) {} };
+  s.onload = () => {
+    try { if (river.items.length) buildStores(); } catch (e) {}
+    // A shop's page opened before the table was here is a partner's after
+    // all (SED-857): drawn again as one.
+    try { if (store.host && want.store && !store.partner && partnerHost(store.host)) openStore(store.host, store.name); } catch (e) {}
+  };
   document.head.appendChild(s);
 })();
 function shopURL(u, meta) {
@@ -1417,6 +1440,7 @@ function card(it, opts) {
     pill.innerHTML = SVG_REWANT + "<span></span>";
     pill.lastChild.textContent = String(n);
     photo.appendChild(pill);
+    if (o.wants) o.wants(it, pill);
   }
   if (o.star && it.mw) photo.appendChild(starMark(it));
   el.appendChild(photo);
@@ -1595,12 +1619,43 @@ const deal = new Map();
 const jitter = (id) => { if (!deal.has(id)) deal.set(id, Math.random()); return deal.get(id); };
 function rankRiver(items) {
   const now = Date.now();
-  const score = (it) => {
+  const base = (it) => {
     const ageDays = (now - (it.at || now)) / 86400000;
-    return Math.max(0, W.recencyMaxDays - ageDays) + countOf(it) * W.popularityPerWant + jitter(it.id) * W.dealSpread;
+    return Math.max(0, W.recencyMaxDays - ageDays) + countOf(it) * W.popularityPerWant;
   };
+  const lifted = partnerLifts(items, base);
+  const score = (it) => base(it) + (lifted.get(it.id) || 0) + jitter(it.id) * W.dealSpread;
   const scored = items.map((it) => [score(it), it]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
   return seatingTheDay(spacingBrands(scored), now);
+}
+// The partners' pieces a little higher (SED-857, as FeedRanking.partnerLifts
+// in the apps): a partner is a shop of the tracked links' table, its brand
+// not one its programme forbids (Sephora's Dior, Chanel, Hermès, Guerlain);
+// the worker says how much (the table's `lift`), nothing is fixed here. A
+// house's k best pieces gain a third of p: the site's river knows nothing
+// of her taste, so it never gives the full lift. Nothing on the card says so.
+function partnerOf(it) {
+  const aff = window.WantdAffiliate;
+  if (!aff || !it.u || !aff.tracked(it.u, CHANNEL, { brand: it.b || it.s || "", name: it.n || "" })) return null;
+  const host = hostOf(it.u);
+  return host ? brandOf(siteOf(host)) : null;
+}
+function partnerLifts(items, base) {
+  const out = new Map();
+  const lift = window.WantdAffiliate && window.WantdAffiliate.table && window.WantdAffiliate.table.lift;
+  if (!lift || !(lift.p > 0)) return out;
+  const k = Math.max(1, lift.k || 3);
+  const found = [];
+  for (const it of items) { const house = partnerOf(it); if (house) found.push([base(it), it, house]); }
+  found.sort((a, b) => b[0] - a[0]);
+  const taken = new Map();
+  for (const [, it, house] of found) {
+    const n = taken.get(house) || 0;
+    if (n >= k) continue;
+    taken.set(house, n + 1);
+    out.set(it.id, lift.p / 3);
+  }
+  return out;
 }
 function spacingBrands(items) {
   const rest = items.slice(), out = [];
@@ -2184,7 +2239,38 @@ document.getElementById("searchToggle").addEventListener("click", () => setSearc
 // ---------------------------------------------------------------------------
 // A shop's page: /store, 120 at a time, one card a product.
 // ---------------------------------------------------------------------------
-const store = { host: "", name: "", items: [], keys: new Set(), exhausted: false, loading: false, seq: 0 };
+const store = { host: "", name: "", items: [], keys: new Set(), exhausted: false, loading: false, seq: 0, partner: false, order: "newest", nextAt: 0 };
+/// A shop's page is a partner's when its host is one of the table's domains (SED-857).
+function partnerHost(host) {
+  const t = window.WantdAffiliate && window.WantdAffiliate.table;
+  const h = String(host || "").toLowerCase().replace(/^(www\d?|m|mobile)\./, "");
+  if (!t || !Array.isArray(t.shops) || !h) return false;
+  return t.shops.some((s) => s && t.networks && t.networks[s.n] && (s.d || []).some((raw) => {
+    const d = String(raw).toLowerCase().replace(/^(www\d?|m|mobile)\./, "").split("/")[0];
+    return d && (h === d || h.endsWith("." + d) || d.endsWith("." + h));
+  }));
+}
+/// The card's pill on a partner's page: the feed's rewant, in one gesture.
+function storeCardOpts() {
+  if (!store.partner) return {};
+  return { counts: countOf, wants: (it, pill) => {
+    const F = window.Friends;
+    if (!F || !F.wantPiece || (F.hasWanted && F.hasWanted(it))) return;
+    pill.classList.add("tap");
+    pill.addEventListener("click", (e) => {
+      e.stopPropagation();
+      F.wantPiece(it, { start: () => { pill.lastChild.textContent = String(countOf(it) + 1); pill.classList.remove("tap"); } });
+    });
+  } };
+}
+document.querySelectorAll("#storeOrder button").forEach((b) => {
+  b.textContent = b.dataset.order === "wanted" ? T.storeWanted : T.newest;
+  b.addEventListener("click", () => {
+    if (b.dataset.order === store.order) return;
+    store.order = b.dataset.order;
+    openStore(store.host, store.name, true);
+  });
+});
 const storeWall = makeWall(document.getElementById("storeWall"));
 function storeNameFor(host, hint) {
   if (hint) return hint;
@@ -2197,14 +2283,31 @@ function storeHeader() {
   const n = store.items.length;
   document.getElementById("storeCount").textContent = n ? T.community(n, !store.exhausted) : T.wanting;
 }
-async function openStore(host, hint) {
+async function openStore(host, hint, keepOrder) {
   const seq = ++store.seq;
   store.host = host; store.name = storeNameFor(host, hint);
-  store.items = []; store.keys = new Set(); store.exhausted = false; store.loading = false;
+  store.items = []; store.keys = new Set(); store.exhausted = false; store.loading = false; store.nextAt = 0;
+  // A partner's page (SED-857, Agathe 12/10/2026: "les partenaires auront
+  // leur page"), never called a partner on screen (Agathe, 11/12/2026).
+  store.partner = partnerHost(host);
+  if (!keepOrder) store.order = store.partner ? "wanted" : "newest";
   storeWall.reset();
   document.getElementById("storeName").textContent = store.name;
+  const headEl = document.querySelector(".store-head");
+  headEl.classList.toggle("partner", store.partner);
+  const logo = document.getElementById("storeLogo");
+  logo.hidden = !store.partner;
+  if (store.partner && logo.dataset.host !== host) {
+    logo.dataset.host = host; logo.innerHTML = "";
+    const img = document.createElement("img"); img.alt = ""; img.referrerPolicy = "no-referrer";
+    img.onerror = () => { logo.hidden = true; };
+    img.src = WORKER + "/logo/" + siteOf(host); logo.appendChild(img);
+  }
+  const orderEl = document.getElementById("storeOrder");
+  orderEl.hidden = !store.partner;
+  orderEl.querySelectorAll("button").forEach((b) => { const on = b.dataset.order === store.order; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
   const open = document.getElementById("storeOpen");
-  open.textContent = T.open(host);
+  open.textContent = store.partner ? T.shopAt(host) : T.open(host);
   open.href = shopURL("https://" + host + "/", { brand: store.name, name: "" });
   storeHeader();
   const st = document.getElementById("storeState"); st.hidden = true;
@@ -2215,12 +2318,20 @@ async function openStore(host, hint) {
 async function storeMore(seq) {
   if (store.loading || store.exhausted) return;
   store.loading = true;
-  const before = store.items.length ? Math.min(...store.items.map((i) => i.at || Date.now())) : "";
   let page = null;
-  try { page = await getJSON(`/store?host=${encodeURIComponent(store.host)}&limit=${PAGE}${before ? "&before=" + before : ""}`); } catch (e) {}
-  if (seq !== store.seq) return;
+  if (store.partner && store.order === "wanted") {
+    // A partner's most wanted articles, 60 at a time from the worker's order.
+    if (store.nextAt === null) { store.exhausted = true; store.loading = false; return; }
+    try { page = await getJSON(`/store?host=${encodeURIComponent(store.host)}&order=wanted&limit=60&at=${store.nextAt}`); } catch (e) {}
+    if (seq !== store.seq) return;
+    if (page) { store.nextAt = page.next == null ? null : page.next; if (page.next == null) store.exhausted = true; }
+  } else {
+    const before = store.items.length ? Math.min(...store.items.map((i) => i.at || Date.now())) : "";
+    try { page = await getJSON(`/store?host=${encodeURIComponent(store.host)}&limit=${PAGE}${before ? "&before=" + before : ""}${store.partner ? "&order=newest" : ""}`); } catch (e) {}
+    if (seq !== store.seq) return;
+    if (((page && page.items) || []).length < PAGE) store.exhausted = true;
+  }
   const got = (page && page.items) || [];
-  if (got.length < PAGE) store.exhausted = true;
   const fresh = [];
   const gone = blockedOwners();
   for (const it of got) {
@@ -2230,7 +2341,7 @@ async function storeMore(seq) {
     store.keys.add(k); store.items.push(it); fresh.push(it);
   }
   if (!store.name && fresh.length) store.name = storeNameFor(store.host);
-  storeWall.add(fresh, {});
+  storeWall.add(fresh, storeCardOpts());
   storeHeader();
   store.loading = false;
 }
@@ -2285,7 +2396,17 @@ function openPiece(it, fromHistory) {
   } else if (it.mw && it._visited) hero.appendChild(starMark(it));
   const body = document.getElementById("pieceBody"); body.innerHTML = "";
   const maker = it.s || it.b;
-  if (maker) { const m = document.createElement("div"); m.className = "maker"; m.textContent = maker; body.appendChild(m); }
+  if (maker) {
+    const m = document.createElement("div"); m.className = "maker"; m.textContent = maker;
+    // A partner's name opens its page (SED-857), said by nothing but the chevron.
+    const site = partnerOf(it) && hostOf(it.u) ? siteOf(hostOf(it.u)) : "";
+    if (site && !(store.host === site && want.store)) {
+      m.classList.add("linked"); m.setAttribute("role", "link"); m.tabIndex = 0;
+      const chev = document.createElement("span"); chev.className = "chev"; chev.textContent = "›"; m.appendChild(chev);
+      m.addEventListener("click", () => { closePiece(true); go({ store: site, name: maker }); });
+    }
+    body.appendChild(m);
+  }
   const t = document.createElement("h2"); t.className = "title"; t.textContent = it.n || ""; body.appendChild(t);
   const line = document.createElement("div"); line.className = "line";
   const p = priceOf(it);
@@ -2558,6 +2679,6 @@ REGULAR.addEventListener("change", () => {
 </script>
 <script src="/feed/account.js?v=11"></script>
 <script src="/feed/wishes.js?v=47"></script>
-<script src="/feed/friends.js?v=21"></script>
+<script src="/feed/friends.js?v=22"></script>
 </body>
 </html>

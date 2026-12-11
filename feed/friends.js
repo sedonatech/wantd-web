@@ -653,6 +653,42 @@ async function changeState(it, decide) {
   throw new Error("CONFLICT");
 }
 
+/// Also want this, from the piece's sheet or from a card's pill (a partner's
+/// page, SED-857): her lists asked first when she has some, then her copy and
+/// the post's counter. `start` when it lands, `failed` when it did not.
+function wantPiece(it, { start, failed } = {}) {
+  const m = me();
+  if (!m.id || isMineOrShared(it)) return false;
+  const alreadyMine = () => it.u ? m.items.some((x) => x.u && urlKey(x.u) === urlKey(it.u)) : m.items.some((x) => x.rf && !x.u && x.n === it.n);
+  const repost = async (selected) => {
+    if (start) start();
+    try {
+      if (viaBridge()) {
+        // The bridge makes her copy and her mark in one go (the app's repost).
+        const r = await Bridge().rewant(it.id, [...selected]);
+        if (r.status === "rewanted" && r.itemID) { const copy = await Bridge().item(r.itemID).catch(() => null); if (copy) { m.items.unshift(copy); } }
+        if (it.u && r.status === "rewanted") wantMoved(it.u, 1);
+      } else {
+        if (!alreadyMine()) await K.saveCopy(it, selected);
+        if (it.u) await addRewant(it);
+        else await changeState(it, (s) => (s.aw.includes(m.id) ? null : { alsoWantedBy: f(s.aw.concat([m.id]), "STRING_LIST") }));
+      }
+      const s = live.get(it.id); if (s && !s.aw.includes(m.id)) s.aw.push(m.id);
+    } catch (e) { if (failed) failed(); console.log("rewant failed", e); }
+  };
+  const lists = m.lists.filter((l) => !l.isMain && l.creatorID === m.id);
+  if (alreadyMine() || !lists.length) repost(new Set());
+  else openSheet((panel) => {
+    const head = el("div", "whead left"); head.appendChild(el("h2", "wtitle", F.whichList)); const sub = el("p", "wsub", F.mainUnless); head.appendChild(sub); panel.appendChild(head);
+    const selected = new Set();
+    const row = el("div", "wchips");
+    lists.forEach((l, i) => { if (i) row.appendChild(el("span", "wdot", "·")); const b = el("button", "wchip"); b.type = "button"; if (l.isPrivate) b.appendChild(K.lockIcon()); b.appendChild(el("span", null, l.name)); b.addEventListener("click", () => { if (selected.has(l.id)) selected.delete(l.id); else selected.add(l.id); b.classList.toggle("on", selected.has(l.id)); sub.textContent = selected.size ? F.tapToAdd : F.mainUnless; }); row.appendChild(b); });
+    panel.appendChild(row);
+    const foot = el("div", "wfoot"); foot.appendChild(bar(F.addToMine, () => { closeSheet(); repost(selected); })); panel.appendChild(foot);
+  });
+  return true;
+}
+
 function othersActions(it, body) {
   const m = me();
   if (!m.id || isMineOrShared(it)) return;
@@ -720,34 +756,10 @@ function othersActions(it, body) {
   };
 
   // --- Also want this: her own copy, and the shared counter (Rewant).
-  const wantFromCard = () => {
-    const lists = m.lists.filter((l) => !l.isMain && l.creatorID === m.id);
-    if (alreadyMine() || !lists.length) repost(new Set());
-    else openSheet((panel) => {
-      const head = el("div", "whead left"); head.appendChild(el("h2", "wtitle", F.whichList)); const sub = el("p", "wsub", F.mainUnless); head.appendChild(sub); panel.appendChild(head);
-      const selected = new Set();
-      const row = el("div", "wchips");
-      lists.forEach((l, i) => { if (i) row.appendChild(el("span", "wdot", "·")); const b = el("button", "wchip"); b.type = "button"; if (l.isPrivate) b.appendChild(K.lockIcon()); b.appendChild(el("span", null, l.name)); b.addEventListener("click", () => { if (selected.has(l.id)) selected.delete(l.id); else selected.add(l.id); b.classList.toggle("on", selected.has(l.id)); sub.textContent = selected.size ? F.tapToAdd : F.mainUnless; }); row.appendChild(b); });
-      panel.appendChild(row);
-      const foot = el("div", "wfoot"); foot.appendChild(bar(F.addToMine, () => { closeSheet(); repost(selected); })); panel.appendChild(foot);
-    });
-  };
-  const repost = async (selected) => {
-    didRepost = true; render();
-    try {
-      if (viaBridge()) {
-        // The bridge makes her copy and her mark in one go (the app's repost).
-        const r = await Bridge().rewant(it.id, [...selected]);
-        if (r.status === "rewanted" && r.itemID) { const copy = await Bridge().item(r.itemID).catch(() => null); if (copy) { m.items.unshift(copy); } }
-        if (it.u && r.status === "rewanted") wantMoved(it.u, 1);
-      } else {
-        if (!alreadyMine()) await K.saveCopy(it, selected);
-        if (it.u) await addRewant(it);
-        else await changeState(it, (s) => (s.aw.includes(m.id) ? null : { alsoWantedBy: f(s.aw.concat([m.id]), "STRING_LIST") }));
-      }
-      const s = live.get(it.id); if (s && !s.aw.includes(m.id)) s.aw.push(m.id);
-    } catch (e) { didRepost = alreadyMine(); render(); console.log("rewant failed", e); }
-  };
+  const wantFromCard = () => wantPiece(it, {
+    start: () => { didRepost = true; render(); },
+    failed: () => { didRepost = alreadyMine(); render(); },
+  });
   const confirmUnwant = () => K.alert(F.unwantAsk, F.unwantBody, F.unwant, async () => {
     const mine = m.items.find((x) => x.u && urlKey(x.u) === urlKey(it.u));
     if (mine) await K.deletePiece(mine); else await removeRewant(it);
@@ -943,7 +955,9 @@ window.Friends = {
     paintCircle();
     if (signedIn && !circle.loaded && !circle.loading) loadCircle();
   },
-  othersActions, removeRewant,
+  othersActions, removeRewant, wantPiece,
+  /// Whether her want mark is on this piece's product (her own copy of it).
+  hasWanted(it) { const m = me(); return !!m.id && !!it.u && m.items.some((x) => x.u && urlKey(x.u) === urlKey(it.u)); },
   ownerName, ownerHandle,
   onAuth() { circle.loaded = false; circle.loading = false; circle.friends = []; circle.pending = []; if (!$("friends").hidden) window.Friends.enter(visit.handle, linkList && linkList.handle === bareHandle(visit.handle) ? linkList.id : ""); },
   isBlocked: (owner) => blocked.has(owner),
