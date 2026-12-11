@@ -214,5 +214,7 @@ window.Account = {
   identity, signOut, onChange: (fn) => listeners.push(fn),
   googleButton, requestCode, verifyCode, BridgeError,
   bridge: Bridge,
+  // Her session, the worker's proof of who rates (SED-864).
+  session: () => (current ? current.session : null),
 };
 })();

@@ -41,6 +41,9 @@ const W = words("W", {
   shareAsk: (who, list) => `${who} wants to share the ${list} list with you.`, aMember: "A member", yes: "Yes", no: "No",
   callYou: "What should we call you?", nameLine: "The name your circle will read on your list.", yourName: "Your name", thatsMe: "That's me",
   spoilTitle: "The day to spoil you.", spoilLine: "Add your birthday, so your circle never has to ask.", addBirthday: "Add my birthday", notNow: "Not now",
+  // Stars under a piece (SED-864).
+  rateAsk: "You have it. Would you recommend it?", rateOnly: "Only members who have a piece can rate it.", rateLow: "Not at all", rateHigh: "Absolutely", rateYes: "Yes, I have it", rateFailed: "That did not go through",
+  rateWho: (n) => `${n.toLocaleString(LOCALE)} ${n === 1 ? "who has it" : "who have it"}`, rateStar: (i) => `${i} out of 5`,
   heardTitle: "How did you hear about us?", heardLine: "I make Wantd on my own. Knowing where you came from helps.",
   heardFriend: "A friend told me", heardStore: "The App Store", heardElse: "Somewhere else", where: "Where?", cont: "Continue",
   madeForLine: "Your feed starts there. You can change it any time.",
@@ -3007,7 +3010,111 @@ function codeScreen() {
 // The door from the feed page.
 // ---------------------------------------------------------------------------
 let wired = false;
+// ---------------------------------------------------------------------------
+// Stars under a piece (SED-864, Agathe 11 December 2026, as on the iPhone):
+// five small stars under the price, nothing more. Touched by whoever may
+// rate (another member's piece, or her own once Granted), they open the
+// question on the star touched; "Yes, I have it" sends. Rating puts nothing
+// on her list: it is her word, proven only as hers. The average shows
+// beside them from three ratings.
+// ---------------------------------------------------------------------------
+const RATINGS_URL = CHAT_BASE + "/ratings";
+const ratingMineKey = (o) => "wantd.ratings.mine." + o;
+function ratingMine(u) {
+  if (!me.id) return 0;
+  try { return Number((JSON.parse(lsGet(ratingMineKey(me.id)) || "{}"))[urlKey(u)]) || 0; } catch (e) { return 0; }
+}
+function rememberRating(u, stars) {
+  let t = {}; try { t = JSON.parse(lsGet(ratingMineKey(me.id)) || "{}"); } catch (e) {}
+  t[urlKey(u)] = stars; lsSet(ratingMineKey(me.id), JSON.stringify(t));
+}
+async function ratingProof() {
+  if (viaBridge()) return window.Account.session();
+  return provenSecret(me.id);
+}
+const STAR_PATH = "M12 2.6l2.85 6.05 6.6.78-4.88 4.5 1.3 6.52L12 17.2l-5.87 3.25 1.3-6.52-4.88-4.5 6.6-.78z";
+function starIcon(on, size) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("width", size); s.setAttribute("height", size);
+  s.innerHTML = `<path d="${STAR_PATH}" stroke-width="1.4" stroke-linejoin="round"/>`;
+  s.classList.add("rstar"); if (on) s.classList.add("on");
+  return s;
+}
+const wholeStars = (v) => Math.floor(v) + (v - Math.floor(v) >= 0.75 ? 1 : 0);
+/// The row under the price; null when there is nothing to show.
+function ratingRow(it) {
+  if (!it.u || DEMO) return null;
+  const mine = !!me.id && it.o === me.id;
+  const canRate = !!me.id && (!mine || isHad(it));
+  const row = el("div", "rating");
+  let summary = null;
+  const paintRow = () => {
+    row.innerHTML = "";
+    const avg = summary && typeof summary.avg === "number" ? summary.avg : null;
+    if (!canRate && avg == null) { row.hidden = true; return; }
+    row.hidden = false;
+    const shown = avg != null ? avg : ratingMine(it.u);
+    const stars = el("span", "rstars");
+    for (let i = 1; i <= 5; i++) {
+      const on = i <= wholeStars(shown);
+      if (canRate) {
+        const b = el("button", "rtap"); b.type = "button"; b.setAttribute("aria-label", W.rateStar(i));
+        b.appendChild(starIcon(on, 14));
+        b.addEventListener("click", () => askRating(it, i, (s) => { summary = s; paintRow(); }));
+        stars.appendChild(b);
+      } else { const sp = el("span", "rtap still"); sp.appendChild(starIcon(on, 14)); stars.appendChild(sp); }
+    }
+    row.appendChild(stars);
+    if (avg != null) {
+      const facts = el("span", "rfacts");
+      facts.appendChild(el("span", "ravg num", avg.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+      facts.appendChild(el("span", "rwho", "· " + W.rateWho(summary.n)));
+      row.appendChild(facts);
+    }
+  };
+  paintRow();
+  fetch(RATINGS_URL + "?u=" + encodeURIComponent(it.u)).then((r) => r.ok ? r.json() : null).then((s) => { if (s) { summary = s; paintRow(); } }).catch(() => {});
+  return row;
+}
+function askRating(it, first, done) {
+  let chosen = first;
+  openSheet((panel) => {
+    panel.appendChild(el("h2", "rask", W.rateAsk));
+    panel.appendChild(el("p", "ronly", W.rateOnly));
+    const big = el("div", "rbig");
+    const paintBig = () => {
+      big.innerHTML = "";
+      for (let i = 1; i <= 5; i++) {
+        const b = el("button", "rtap big"); b.type = "button"; b.setAttribute("aria-label", W.rateStar(i));
+        b.appendChild(starIcon(i <= chosen, 36));
+        b.addEventListener("click", () => { chosen = i; paintBig(); });
+        big.appendChild(b);
+      }
+    };
+    paintBig(); panel.appendChild(big);
+    const hint = el("div", "rhint"); hint.appendChild(el("span", null, W.rateLow)); hint.appendChild(el("span", null, W.rateHigh)); panel.appendChild(hint);
+    const foot = el("div", "wfoot"); panel.appendChild(foot);
+    const err = el("div", "wnote");
+    const send = bar(W.rateYes, async () => {
+      send.disabled = true;
+      try {
+        const proof = await ratingProof();
+        const r = await fetch(RATINGS_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ proof, u: it.u, stars: chosen }) });
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ("http " + r.status));
+        rememberRating(it.u, chosen);
+        closeSheet();
+        done({ n: j.n, avg: j.avg });
+      } catch (e) { err.textContent = W.rateFailed; console.log("rating", e); send.disabled = false; }
+    });
+    foot.appendChild(send);
+    const later = quietLine(W.notNow, () => closeSheet(), true); later.classList.add("rlater"); foot.appendChild(later);
+    foot.appendChild(err);
+  });
+}
+
 window.Wishes = {
+  ratingRow,
   /// The feed's word changed: her profile keeps it (SED-1029).
   keepMadeFor: (raw) => { if (me.loaded && !DEMO && !me.newcomer) writeProfileSide(SIDE_WORDS[raw === "w" || raw === "m" ? raw : ""]); },
   // A list her own link named opens on its tab (Agathe, 2026-11-20).

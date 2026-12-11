@@ -397,6 +397,23 @@
   .cartel .line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .cartel .line .price { font-size: 16px; color: var(--ink); }
   .cartel .line .host, .cartel .line .date { font-size: 12px; color: var(--ink-soft); }
+  /* Stars under a piece (SED-864): black, never gold; small to the eye, a
+     finger's size to the touch. */
+  .cartel .rating { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .rstars { display: inline-flex; margin-left: -4px; }
+  .rtap { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; background: none; border: 0; cursor: pointer; color: var(--ink); }
+  .rtap.still { cursor: default; width: 18px; }
+  .rstar path { fill: none; stroke: rgba(14,14,15,.35); }
+  .rstar.on path { fill: var(--ink); stroke: var(--ink); }
+  .rfacts { display: inline-flex; gap: 4px; font-size: 13px; color: var(--ink-soft); }
+  .rfacts .ravg { color: var(--ink); font-weight: 500; }
+  .rask { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; color: var(--ink); padding-top: 18px; }
+  .ronly { font-size: 15px; line-height: 1.45; color: var(--ink-soft); margin-top: 8px; }
+  .rbig { display: flex; justify-content: center; gap: 10px; margin-top: 24px; }
+  .rtap.big { width: 48px; height: 48px; }
+  .wline.rlater { align-self: center; text-decoration: none; font-size: 15px; }
+  .rhint { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-soft); padding: 4px 14px 0; }
+  .cartel .rating + .from { margin-top: 6px; }
   .cartel .from { display: inline-block; margin-top: 10px; font-size: 13px; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
   .cartel .acts { margin-top: 22px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
   .cartel .shop {
@@ -2276,9 +2293,15 @@ function openPiece(it, fromHistory) {
   const host = hostOf(it.u);
   const base = basePriceOf(it);
   if (p && base) { const b = document.createElement("span"); b.className = "baseprice"; b.textContent = base; line.appendChild(b); }
-  if (host) { const h = document.createElement("span"); h.className = "host"; h.textContent = host; line.appendChild(h); }
-  if (it.at) { const d = document.createElement("span"); d.className = "date"; d.textContent = dateOf(it.at); line.appendChild(d); }
+  // The shop's address only when the cartel does not already name the shop;
+  // the day it was wanted only on her own piece (Agathe, 11 December 2026:
+  // "il y a trop d'informations").
+  if (host && !it.s) { const h = document.createElement("span"); h.className = "host"; h.textContent = host; line.appendChild(h); }
+  if (it.at && mine) { const d = document.createElement("span"); d.className = "date"; d.textContent = dateOf(it.at); line.appendChild(d); }
   body.appendChild(line);
+  // Five stars under the price (SED-864).
+  const rating = window.Wishes && window.Wishes.ratingRow ? window.Wishes.ratingRow(it) : null;
+  if (rating) body.appendChild(rating);
   // Size, colour, the words she wrote for herself: on her own card and on a
   // visited list, never in the river where it is nobody's business (Agathe,
   // 2026-09-05).
