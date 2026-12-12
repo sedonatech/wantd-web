@@ -402,21 +402,36 @@
   .sale .text { margin-top: clamp(22px, 4vh, 40px); max-width: 33em; font-size: clamp(18px, 1.5vw, 21px); color: var(--mist); }
   /* The promise: a key sentence, at the size of the others (Agathe, 25/11: not a giant title). */
   .promise { font-size: clamp(22px, 2.2vw, 32px); line-height: 1.18; margin-top: clamp(28px, 5vh, 48px); max-width: 22em; }
-  /* The brands already shopping through Wantd: their marks on white tiles,
-     as the feed's row of shops draws them; a mark the worker does not hold
-     yet simply waits its turn. */
-  .partners { padding: clamp(72px, 12vh, 140px) 0; }
+  /* The brands already selling through Wantd: their marks in white on the
+     night, each sized by eye (a wide name and a tall emblem weigh the same),
+     and one cobalt place left at the end of the wall: yours. */
+  .partners { padding: clamp(80px, 14vh, 160px) 0 clamp(72px, 12vh, 140px); }
   .with { margin-top: 0; }
-  .with .who { color: var(--mist); font-size: clamp(15px, 1.15vw, 18px); font-weight: 500; margin-bottom: 16px; }
-  .with .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-  .with .tile { height: 80px; border-radius: 14px; background: var(--ivory); padding: 16px 22px; }
-  .with .tile img { display: block; width: 100%; height: 100%; object-fit: contain; }
-  .js .with .tile { opacity: 0; transform: translateY(10px); transition: opacity 0.6s var(--ease), transform 0.7s var(--ease); transition-delay: calc(var(--k) * 40ms); }
-  .js .with.in .tile { opacity: 1; transform: none; }
-  @media (max-width: 599px) {
-    .with .tiles { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .with .tile { height: 68px; padding: 12px 16px; }
+  .with .lead { margin: 0; max-width: none; color: var(--ivory); font-weight: 600; font-size: clamp(42px, 7vw, 108px); line-height: 0.96; letter-spacing: -0.045em; }
+  .with .who { color: var(--mist); font-size: clamp(17px, 1.5vw, 22px); font-weight: 400; line-height: 1.35; max-width: 24em; margin: clamp(16px, 2.6vh, 28px) 0 0; }
+  .wall { list-style: none; margin: clamp(36px, 7vh, 88px) calc(var(--gut) * -0.4) 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); --u: 56px; }
+  .wall li { height: clamp(96px, 8.8vw, 132px); display: grid; place-items: center; }
+  .wall img { display: block; width: min(84%, calc(var(--u) * var(--f))); height: auto; opacity: 0.95; transition: opacity 0.4s ease; }
+  .wall .you a { display: grid; place-items: center; width: calc(100% - 20px); height: calc(100% - 28px); border-radius: 14px; background: var(--cobalt); color: var(--ivory);
+                 font-weight: 600; font-size: clamp(15px, 1.3vw, 20px); letter-spacing: -0.015em; text-decoration: none; transition: transform 0.6s var(--ease); }
+  .wall .you a:focus-visible { outline: 2px solid var(--ivory); outline-offset: 3px; }
+  @media (hover: hover) {
+    .wall:hover img { opacity: 0.28; }
+    .wall li:hover img { opacity: 1; }
+    .wall .you a:hover { transform: scale(1.04); }
   }
+  .js .with .lead, .js .with .who { opacity: 0; transform: translateY(14px); transition: opacity 0.8s var(--ease), transform 1s var(--ease); }
+  .js .with .who { transition-delay: 120ms; }
+  .js .wall li { opacity: 0; transform: translateY(12px); transition: opacity 0.7s var(--ease), transform 0.9s var(--ease); transition-delay: calc(240ms + var(--k) * 26ms); }
+  .js .with.in .lead, .js .with.in .who, .js .with.in .wall li { opacity: 1; transform: none; }
+  @media (max-width: 1099px) { .wall { grid-template-columns: repeat(5, 1fr); --u: 50px; } }
+  @media (max-width: 699px) {
+    .wall { grid-template-columns: repeat(3, 1fr); --u: 37px; margin-left: -6px; margin-right: -6px; }
+    .wall li { height: 78px; }
+    .wall .you { grid-column: span 2; }
+    .wall .you a { width: calc(100% - 16px); height: calc(100% - 20px); }
+  }
+  @media (prefers-reduced-motion: reduce) { .js .with .lead, .js .with .who, .js .wall li, .wall img, .wall .you a { transition: none; } }
   .promise .w { opacity: 1; }
 
   /* What members save, at the size of what they save; on a desk, the
@@ -650,8 +665,9 @@
   <section class="part partners" id="partners">
     <div class="wrap">
       <div class="with" hidden>
-        <p class="who">They did not wait. Our partner brands already sell the new way, and so could you.</p>
-        <div class="tiles" aria-label="Brands already shopping through Wantd"></div>
+        <h2 class="lead">They did not wait.</h2>
+        <p class="who">Our partner brands already sell the new way, and so could you.</p>
+        <ul class="wall" aria-label="Brands already selling through Wantd"></ul>
       </div>
     </div>
   </section>
@@ -965,23 +981,29 @@
   // ---- The brands already with Wantd: their marks, kept with the page.
   (function () {
     var PARTNERS = [
-      ["sephora.webp", "Sephora"], ["amazon.webp", "Amazon"], ["charlottetilbury.svg", "Charlotte Tilbury"], ["gisou.svg", "Gisou"], ["dyson.svg", "Dyson"],
-      ["mytheresa.svg", "Mytheresa"], ["lacoste.svg", "Lacoste"], ["adidas.svg", "adidas"], ["levis.svg", "Levi's"],
-      ["nespresso.svg", "Nespresso"], ["olaplex.svg", "Olaplex"], ["nars.png", "NARS"], ["toryburch.svg", "Tory Burch"],
-      ["converse.svg", "Converse"], ["bloomingdales.svg", "Bloomingdale's"], ["marksandspencer.svg", "Marks & Spencer"], ["anastasia.svg", "Anastasia Beverly Hills"],
-      ["caudalie.webp", "Caudalie"], ["foreo.svg", "Foreo"], ["clarins.svg", "Clarins"], ["pandora.svg", "Pandora"], ["etsy.webp", "Etsy"]
+      ["sephora", "Sephora", 3.11, 512, 65], ["charlottetilbury", "Charlotte Tilbury", 2.87, 640, 94], ["gisou", "Gisou", 1.55, 640, 288], ["mytheresa", "Mytheresa", 2.92, 640, 91],
+      ["dyson", "Dyson", 1.70, 640, 245], ["aninebing", "Anine Bing", 3.49, 640, 66], ["amazon", "Amazon", 1.83, 512, 171], ["giuseppezanotti", "Giuseppe Zanotti", 6.55, 640, 21],
+      ["adidas", "adidas", 1.33, 540, 320], ["sisley", "Sisley Paris", 1.97, 640, 187], ["lacoste", "Lacoste", 2.60, 640, 113], ["ouai", "Ouai", 2.00, 640, 181],
+      ["lanecrawford", "Lane Crawford", 2.21, 640, 151], ["levis", "Levi's", 1.62, 640, 266], ["nespresso", "Nespresso", 1.31, 524, 320], ["fresh", "Fresh", 1.65, 367, 148],
+      ["olaplex", "Olaplex", 2.70, 640, 105], ["nars", "NARS", 1.62, 224, 93], ["toryburch", "Tory Burch", 2.47, 640, 124], ["merit", "Merit", 2.78, 640, 100],
+      ["converse", "Converse", 1.24, 476, 320], ["bloomingdales", "Bloomingdale's", 2.76, 640, 101], ["moroccanoil", "Moroccanoil", 3.94, 640, 53], ["marksandspencer", "Marks & Spencer", 1.70, 640, 244],
+      ["vilebrequin", "Vilebrequin", 1.76, 640, 229], ["anastasia", "Anastasia Beverly Hills", 2.91, 640, 92], ["caudalie", "Caudalie", 1.28, 501, 320], ["malinandgoetz", "Malin+Goetz", 3.61, 640, 62],
+      ["necessaire", "Nécessaire", 2.57, 640, 115], ["foreo", "Foreo", 1.93, 640, 193], ["clarins", "Clarins", 3.21, 640, 77], ["stdupont", "S.T. Dupont", 2.73, 508, 82],
+      ["pandora", "Pandora", 2.40, 640, 130], ["etsy", "Etsy", 1.49, 505, 246]
     ];
-    var box = document.querySelector(".with"), tiles = box.querySelector(".tiles");
+    var box = document.querySelector(".with"), tiles = box.querySelector(".wall");
     PARTNERS.forEach(function (pr, k) {
-      var t = document.createElement("div"); t.className = "tile"; t.setAttribute("aria-label", pr[1]); t.style.setProperty("--k", k);
-      var img = new Image(); img.alt = ""; img.loading = "lazy"; img.decoding = "async"; img.src = "logos/" + pr[0];
+      var t = document.createElement("li"); t.style.setProperty("--k", k); t.style.setProperty("--f", pr[2]);
+      var img = new Image(); img.alt = pr[1]; img.width = pr[3]; img.height = pr[4]; img.loading = "lazy"; img.decoding = "async"; img.src = "logos/w/" + pr[0] + ".webp";
       img.onerror = function () { t.remove(); };
       t.appendChild(img); tiles.appendChild(t);
     });
+    var you = document.createElement("li"); you.className = "you"; you.style.setProperty("--k", PARTNERS.length + 3);
+    you.innerHTML = '<a href="#contact">Your brand</a>'; tiles.appendChild(you);
     box.hidden = false;
     if (!still && "IntersectionObserver" in window) {
       var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { box.classList.add("in"); io.disconnect(); } }); }, { rootMargin: "0px 0px -10% 0px" });
-      io.observe(tiles);
+      io.observe(box);
     } else { box.classList.add("in"); }
   })();
 
