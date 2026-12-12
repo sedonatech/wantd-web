@@ -2072,8 +2072,11 @@ async function buildStores(laterTry) {
   marks.sort((a, b) => popular.indexOf(a.store) - popular.indexOf(b.store));
   const row = document.getElementById("stores"), track = document.getElementById("track"), label = document.getElementById("storesLabel");
   if (marks.length < STORES_MIN) { row.hidden = true; label.hidden = true; storesShown = ""; return; }
+  // It always slides, as the app's row, even when a wide window holds the
+  // whole set (Agathe, 12 Dec 2026: "la ligne ne bouge absolument pas, elle
+  // est figée"): the set follows itself, enough copies for the widest window.
   const oneSet = marks.length * 154;
-  const loops = oneSet >= window.innerWidth + 144 + 10;
+  const loops = true;
   const shown = (loops ? "loop " : "still ") + marks.map((m) => m.store.domain).join(" ");
   if (shown !== storesShown) {
     track.innerHTML = "";
@@ -2085,7 +2088,7 @@ async function buildStores(laterTry) {
     };
     // Enough copies to cover the screen, then one more set to loop on; one
     // copy, standing still, when the set cannot loop.
-    const copies = loops ? Math.max(2, Math.ceil(window.innerWidth / oneSet) + 1) : 1;
+    const copies = loops ? Math.max(2, Math.ceil(Math.max(window.innerWidth, screen.width || 0) / oneSet) + 1) : 1;
     for (let c = 0; c < copies; c++) for (const m of marks) track.appendChild(tile(m));
     row.classList.toggle("still", !loops);
     storesShown = shown;
@@ -2279,14 +2282,18 @@ function storeNameFor(host, hint) {
   const named = river.items.find((it) => siteOf(hostOf(it.u)) === host && it.s && !/http/i.test(it.s));
   return named ? named.s.trim() : host.split(".")[0].replace(/^./, (c) => c.toUpperCase());
 }
+// A partner's number is the worker's: the shop's articles members want, the
+// same in either order (Agathe, 12 Dec 2026: "53+ puis 95+, ça n'a pas de
+// sens"); else what the page holds so far.
 function storeHeader() {
   const n = store.items.length;
-  document.getElementById("storeCount").textContent = n ? T.community(n, !store.exhausted) : T.wanting;
+  document.getElementById("storeCount").textContent = store.count != null ? T.community(store.count, false)
+    : n ? T.community(n, !store.exhausted) : T.wanting;
 }
 async function openStore(host, hint, keepOrder) {
   const seq = ++store.seq;
   store.host = host; store.name = storeNameFor(host, hint);
-  store.items = []; store.keys = new Set(); store.exhausted = false; store.loading = false; store.nextAt = 0;
+  store.items = []; store.keys = new Set(); store.exhausted = false; store.loading = false; store.nextAt = 0; store.count = null;
   // A partner's page (SED-857, Agathe 12/10/2026: "les partenaires auront
   // leur page"), never called a partner on screen (Agathe, 11/12/2026).
   store.partner = partnerHost(host);
@@ -2331,6 +2338,7 @@ async function storeMore(seq) {
     if (seq !== store.seq) return;
     if (((page && page.items) || []).length < PAGE) store.exhausted = true;
   }
+  if (store.partner && page && typeof page.count === "number") store.count = page.count;
   const got = (page && page.items) || [];
   const fresh = [];
   const gone = blockedOwners();
