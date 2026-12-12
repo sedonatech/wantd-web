@@ -689,8 +689,11 @@ function wantPiece(it, { start, failed } = {}) {
   return true;
 }
 
-function othersActions(it, body) {
+function othersActions(it, body, opts) {
   const m = me();
+  // Reserve, its note and the pot belong to her circle: never under a piece
+  // of the feed nor of a shop's wall (Agathe, 12/12/2026).
+  const inCircle = !opts || opts.circle !== false;
   if (!m.id || isMineOrShared(it)) return;
   const acts = body.querySelector(".acts");
   const box = el("div", "facts");
@@ -710,7 +713,8 @@ function othersActions(it, body) {
     // Reserve.
     const mine = s.st === "reserved" && s.rb === m.id;
     const taken = s.st === "reserved" && !mine;
-    if (s.st !== "purchased") {
+    if (!inCircle) { /* the feed: no reservation, no pot */ }
+    else if (s.st !== "purchased") {
       const r = quietLine(mine ? F.reservedByYou : taken ? F.alreadyReserved : F.reserve, () => { if (mine) toggleReserve(false); else if (!taken) confirmReserve(); }, taken);
       if (taken) r.disabled = true;
       lines.appendChild(r);
@@ -718,7 +722,7 @@ function othersActions(it, body) {
       // reservation and unveils the day she shelves the piece.
       if (mine) lines.appendChild(quietLine(s.rn ? F.editNote : F.leaveNote, () => openNote(s.rn || "")));
     } else lines.appendChild(el("div", "fstatus", F.grantedLine));
-    if (taken) lines.appendChild(el("div", "fstatus", F.someoneReserved));
+    if (taken && inCircle) lines.appendChild(el("div", "fstatus", F.someoneReserved));
     // Send to someone.
     lines.appendChild(quietLine(F.send, sendToSomeone));
     // The last-minute door (SED-612): one quiet line, only where a real card exists.
@@ -726,7 +730,7 @@ function othersActions(it, body) {
     if (card) { const a = el("a", "wline", F.giftCard); a.href = card; a.target = "_blank"; a.rel = "noopener"; lines.appendChild(a); }
     // Report.
     const rep = el("button", "freport", F.report); rep.type = "button"; rep.addEventListener("click", confirmReport); lines.appendChild(rep);
-    renderPot(s);
+    if (inCircle) renderPot(s);
   };
   const renderPot = (s) => {
     pot.innerHTML = "";

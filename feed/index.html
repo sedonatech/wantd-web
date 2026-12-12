@@ -2384,8 +2384,12 @@ function holdPage(on) {
     window.scrollTo(0, heldAt);
   }
 }
-function openPiece(it, fromHistory) {
+function openPiece(it, fromHistory, fromLink) {
   const pieceWasOpen = !!pieceOpen;
+  // Reserving and the group gift belong to her circle: on the person's own
+  // list, by a link, never under a piece of the feed nor of a shop's wall
+  // (Agathe, 12/12/2026: "ça appartient seulement au cercle").
+  const inRiver = !fromLink && !want.tab;
   pieceOpen = it;
   lastFocus = document.activeElement;
   const hero = document.getElementById("pieceHero"); hero.innerHTML = "";
@@ -2456,7 +2460,7 @@ function openPiece(it, fromHistory) {
   }
   if (window.Wishes && window.Wishes.isMine(it)) for (const line of window.Wishes.ownActions(it)) acts.appendChild(line);
   body.appendChild(acts);
-  if (window.Friends && !(window.Wishes && window.Wishes.isMine(it))) window.Friends.othersActions(it, body);
+  if (window.Friends && !(window.Wishes && window.Wishes.isMine(it))) window.Friends.othersActions(it, body, { circle: !inRiver });
   clearTimeout(pieceTimer);
   pieceEl.classList.remove("out");
   pieceEl.classList.add("on");
@@ -2654,9 +2658,9 @@ function openDeepLink() {
   const base = new URL(location.href); base.searchParams.delete("p");
   history.replaceState(stateNow({}), "", base);
   const it = findPiece(p);
-  if (it) { openPiece(it); return; }
+  if (it) { openPiece(it, false, true); return; }
   // Not among the pieces here: read by its id (any piece of the public base).
-  if (window.Wishes && window.Wishes.readPiece) window.Wishes.readPiece(p).then((found) => { if (found && !pieceOpen) openPiece(found); }).catch(() => {});
+  if (window.Wishes && window.Wishes.readPiece) window.Wishes.readPiece(p).then((found) => { if (found && !pieceOpen) openPiece(found, false, true); }).catch(() => {});
 }
 (function start() {
   const u = new URL(location.href);
