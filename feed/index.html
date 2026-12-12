@@ -2062,7 +2062,9 @@ async function buildStores(laterTry) {
     const img = new Image();
     img.onload = () => { marks.push({ store: s, img }); done(); };
     img.onerror = () => { missing++; done(); };
-    img.src = WORKER + "/logo/" + s.domain;
+    // ?v=3: the logos cropped to their mark (12 Dec 2026); a browser that
+    // kept yesterday's image for a day asks for the new one at once.
+    img.src = WORKER + "/logo/" + s.domain + "?v=3";
   })));
   if (stamp !== storesBuilt) return;
   // Missing logos: one more try when the worker says to (Retry-After 30).
@@ -2308,7 +2310,7 @@ async function openStore(host, hint, keepOrder) {
     logo.dataset.host = host; logo.innerHTML = "";
     const img = document.createElement("img"); img.alt = ""; img.referrerPolicy = "no-referrer";
     img.onerror = () => { logo.hidden = true; };
-    img.src = WORKER + "/logo/" + siteOf(host); logo.appendChild(img);
+    img.src = WORKER + "/logo/" + siteOf(host) + "?v=3"; logo.appendChild(img);
   }
   const orderEl = document.getElementById("storeOrder");
   orderEl.hidden = !store.partner;
