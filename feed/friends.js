@@ -724,7 +724,9 @@ function othersActions(it, body, opts) {
     } else lines.appendChild(el("div", "fstatus", F.grantedLine));
     if (taken && inCircle) lines.appendChild(el("div", "fstatus", F.someoneReserved));
     // Send to someone.
-    lines.appendChild(quietLine(F.send, sendToSomeone));
+    // Share: its name and its Wantd link, as on her own pieces (the apps'
+    // Share, Agathe 13/12/2026).
+    lines.appendChild(K.shareLine(it));
     // The last-minute door (SED-612): one quiet line, only where a real card exists.
     const card = it.u ? giftCardURL(it.u) : null;
     if (card) { const a = el("a", "wline", F.giftCard); a.href = card; a.target = "_blank"; a.rel = "noopener"; lines.appendChild(a); }

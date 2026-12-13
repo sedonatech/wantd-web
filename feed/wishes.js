@@ -1549,6 +1549,27 @@ function askGranted(it) {
 }
 
 // The quiet lines under Shop on her own piece (ProductDetailView.actionButtons).
+/// A piece passed on, the same from her list, someone else's or the feed
+/// (the apps' Share, Agathe 13/12/2026): its name and its Wantd link, in the
+/// system's share sheet, else copied. `copied` says so beside the line.
+async function sharePiece(it, copied) {
+  const url = "https://wantd.sedonatech.uk/i/" + String(it.id).toLowerCase();
+  if (navigator.share) {
+    try { await navigator.share({ title: it.n || "Wantd", text: it.n || "", url }); } catch (e) {}
+    return;
+  }
+  try { await navigator.clipboard.writeText(url); if (copied) copied(); } catch (e) {}
+}
+/// The line "Share", and "Link copied" under it a moment when copied.
+function shareLine(it) {
+  const line = quietLine(W.share, () => sharePiece(it, () => {
+    const note = el("div", "fstatus", W.copied);
+    line.insertAdjacentElement("afterend", note);
+    setTimeout(() => note.remove(), 2000);
+  }));
+  return line;
+}
+
 function ownActions(it) {
   if (DEMO || it.o !== me.id) return [];
   const edit = quietLine(W.edit, () => openEditSheet(it));
@@ -1560,7 +1581,7 @@ function ownActions(it) {
   });
   if (had) granted.classList.add("cobalt");
   const del = quietLine(it.rf ? W.unwant : W.delete, () => confirmDelete(it));
-  return [edit, lists, granted, del];
+  return [edit, lists, shareLine(it), granted, del];
 }
 
 // ---------------------------------------------------------------------------
@@ -3142,7 +3163,7 @@ window.Wishes = {
     const r = res.records && res.records[0];
     return r && r.fields ? itemFromRecord(r) : null;
   },
-  kit: { el, $, f, bar, quietLine, labeled, textInput, capsuleField, openSheet, closeSheet, budgetSheet, paintTotal, queryAll, db, me: () => me, W, DEMO, viaBridge, buildDoor,
+  kit: { shareLine, el, $, f, bar, quietLine, labeled, textInput, capsuleField, openSheet, closeSheet, budgetSheet, paintTotal, queryAll, db, me: () => me, W, DEMO, viaBridge, buildDoor,
          listFromRecord, itemFromRecord, itemsInList, makeWallWith, lockIcon, peopleIcon, saveCopy, deletePiece, alert: alertBox, avatar: avatarNode },
 };
 REGULAR.addEventListener("change", () => { if (me.id) paint(); });
