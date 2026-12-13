@@ -42,7 +42,7 @@
   var asked = /[?&]lang=([A-Za-z-]+)/.exec(location.search);
   if (asked && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && (asked[1] === "en" || known.indexOf(asked[1]) >= 0)) pick = asked[1];
   window.WANTD_LANG = pick;
-  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=16"><\/script>');
+  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=17"><\/script>');
 })();
 </script>
 <script src="/feed/ck.js?v=1"></script>
@@ -188,6 +188,11 @@
   .mfor { margin-inline-start: auto; height: 28px; padding: 0 8px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 300; color: var(--ink); white-space: nowrap; }
   .mfor.side { color: var(--cobalt); }
   @media (pointer: coarse) { .mfor { min-height: 44px; } }
+  /* Her budget (SED-1086), the word of her list's bar before the side's
+     word: "Filter", and "· On" while one is set. */
+  .mfor + .mfor { margin-inline-start: 0; }
+  .mfor .dot { margin: 0 4px; opacity: 0.35; }
+  .mfor .on { color: var(--ink-soft); }
 
   /* Search: one quiet capsule. */
   .search { margin: 10px 0 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -260,6 +265,10 @@
   .state.serif { font-family: var(--serif); font-size: 15px; font-style: italic; color: var(--ink); }
   .state.tall { padding-top: 120px; }
   .state .title { font-family: var(--serif); font-size: 18px; font-weight: 300; color: var(--ink); margin-bottom: 12px; }
+  /* Nothing inside her budget (SED-1086): the river's own words, a touch
+     opens the sheet again. */
+  .state .bempty { display: block; width: 100%; padding: 0 16px; text-align: center; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  .state .bempty .bline { display: block; margin-bottom: 8px; font-family: var(--serif); font-size: 15px; font-style: italic; font-weight: 300; color: var(--ink); }
   .state .findstores { display: block; margin: 14px auto 0; font-family: var(--sans); font-size: 13px; font-style: normal; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
   .state .spin { width: 18px; height: 18px; margin: 0 auto 14px; border-radius: 50%; border: 1.5px solid var(--ink-soft); border-top-color: transparent; animation: spin 0.9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -948,6 +957,7 @@
     <div class="head">
       <span class="label" id="storesLabel" data-t="stores" hidden>Popular Stores</span>
       <span></span>
+      <button type="button" class="mfor" id="feedFilter"><span id="feedFilterLabel"></span><span id="feedFilterValue" hidden><span class="dot">·</span><span class="on"></span></span></button>
       <button type="button" class="mfor" id="madeFor"></button>
       <button type="button" class="icon-btn" id="searchToggle" aria-label="Search">
         <svg id="loupe" viewBox="0 0 16 16"><circle cx="6.8" cy="6.8" r="5.2"/><path d="M10.6 10.6 L15 15"/></svg>
@@ -1138,6 +1148,7 @@ const T = words("T", {
   mostWanted: "Most wanted", markMostWanted: "Mark as most wanted", moreLikeThis: "More like this",
   storeWanted: "Most wanted", newest: "Newest", shopAt: (h) => `Shop ${h}`,
   madeForAsk: "What would you like to see?", women: "Women", men: "Men", everyone: "Everyone", madeForHint: "Chooses whose pieces the feed shows",
+  filter: "Filter", on: "On", budgetEmpty: "Nothing in this price range.", budgetEmptyHint: "Widen the range, or clear the filter.",
 });
 document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = T[el.dataset.t]; });
 document.getElementById("q").placeholder = T.searchPrompt;
@@ -1515,6 +1526,22 @@ const river = {
   tailLoading: false,
   fullLoaded: false,
 };
+// Her budget (SED-1086, Agathe 13 Dec 2026: "filter price in feed same as in
+// wishlist"): the very sheet of her list, in her own money, `hi` Infinity
+// when the slider was pushed to its end (no ceiling). The river keeps the
+// pieces inside it; deeper, the worker walks the base and answers only those
+// (`tail`, from `before`), as it answers a side's wall inside it. A piece
+// with no price stays out, as in a shop's filter. Not kept: a new visit
+// opens on the whole feed, as the app does.
+const feedBudget = {
+  range: null,          // [lo, hi] in her money, or null
+  tail: [],             // the worker's pieces inside it, older than the river
+  keys: new Set(),
+  before: null,         // where the next page of the base starts (ms)
+  exhausted: false,
+  loading: false,
+  ask: 0,               // the latest budget; an older read landing late is dropped
+};
 const riverWall = makeWall(document.getElementById("riverWall"));
 const riverState = document.getElementById("riverState");
 const ownerName = (it) => { const p = river.profiles[it.o]; return p ? (p.n || p.h || "") : ""; };
@@ -1554,8 +1581,8 @@ function dropBlocked() {
   // A side's wall drops them by its own rules, whatever the river held.
   if (sideOn() && !(search.open && search.q)) showSide();
   if (river.items.length + store.items.length + search.results.length === before) return;
-  if (search.open && search.q) { riverWall.reset(); riverWall.add(search.results.filter(madeForShows), { counts: countOf, quiet: true }); }
-  else if (madeFor) { if (!sideOn()) redrawRiver(); }
+  if (search.open && search.q) { riverWall.reset(); riverWall.add(search.results.filter(searchShows), { counts: countOf, quiet: true }); }
+  else if (madeFor || feedBudget.range) { if (!sideOn()) redrawRiver(); }
   else { riverWall.reset(); const n = river.shown; river.shown = 0; riverWall.add(river.items.slice(0, n), { counts: countOf, quiet: true }); river.shown = n; }
   if (store.host) { storeWall.reset(); storeWall.add(store.items, {}); }
 }
@@ -1800,9 +1827,9 @@ function showMoreOfRiver() {
   // Women or Men: her side's own wall stands where the river does; when it
   // could not be read, the river hides the other side's pieces (below).
   if (sideOn()) return showSide();
-  const hers = madeFor ? riverForHer().filter(madeForShows) : riverForHer();
+  const hers = feedBudget.range ? budgetRiver() : madeFor ? riverForHer().filter(madeForShows) : riverForHer();
   const next = hers.slice(river.shown, river.shown + PAGE);
-  if (!next.length) return false;
+  if (!next.length) { if (feedBudget.range && !river.shown) budgetState(feedBudget.loading); return false; }
   riverWall.add(next, { counts: countOf, quiet: true });
   river.shown += next.length;
   riverState.hidden = true;
@@ -1810,6 +1837,7 @@ function showMoreOfRiver() {
   return true;
 }
 async function riverTail() {
+  if (feedBudget.range) return budgetTail();   // under her budget, the worker's pages inside it
   if (river.tailLoading || river.tailExhausted || !river.fullLoaded) return;
   river.tailLoading = true;
   try {
@@ -1870,6 +1898,7 @@ const side = {
   down: false,          // the worker did not answer: the river stands in
   failedAt: 0,          // when a later page last failed
   painted: [],          // the ids on the wall, in order
+  budget: "",           // the budget the wall was asked under (SED-1086)
 };
 /// The wall is her side's own (and not the river's, whole or filtered).
 const sideOn = () => !!madeFor && !side.down;
@@ -1881,9 +1910,9 @@ const sideOn = () => !!madeFor && !side.down;
 /// visitor sees everything.
 function sideForHer() {
   const id = meID();
-  if (!id) return side.items;
+  if (!id) return side.items.filter(inBudget);
   const mine = window.Wishes ? window.Wishes.myKeys() : null, gone = blockedOwners();
-  return side.items.filter((it) => it.o !== id && !gone.includes(it.o) && !(mine && mine.has(urlKey(it.u))));
+  return side.items.filter((it) => it.o !== id && !gone.includes(it.o) && !(mine && mine.has(urlKey(it.u))) && inBudget(it));
 }
 /// Her side's wall on the page. The cards already there stay when they
 /// still open her list, and what is missing is added under them; otherwise
@@ -1891,16 +1920,23 @@ function sideForHer() {
 /// changed) the wall is dealt afresh. False while there is nothing to show.
 function showSide() {
   if (search.open && search.q) return true;   // the wall is the search's
-  const list = side.of === madeFor ? sideForHer() : [];
+  const ours = side.of === madeFor && side.budget === budgetKey();
+  const list = ours ? sideForHer() : [];
   if (!list.length) {
+    // Read to its end, and nothing of it is for her inside her budget:
+    // said, never the river in its place (SED-1086).
+    if (ours && feedBudget.range && side.next == null && !side.loading) {
+      if (riverWall.el.querySelector(".card")) riverWall.reset();
+      budgetState(false); return false;
+    }
     // Read to its end, and nothing of it is for her: the river stands in.
-    if (side.of === madeFor && side.next == null && !side.loading) { sideFellBack(); return river.shown > 0; }
+    if (ours && side.next == null && !side.loading) { sideFellBack(); return river.shown > 0; }
     if (riverWall.el.querySelector(".card")) riverWall.reset();
     riverState.className = "state tall"; riverState.textContent = "";
     const spin = document.createElement("div"); spin.className = "spin";
     riverState.appendChild(spin); riverState.appendChild(document.createTextNode(T.loading));
     riverState.hidden = false;
-    if (side.of === madeFor) sideMore();
+    if (ours) sideMore();
     return false;
   }
   const kept = side.painted.length > 0 && side.painted.length <= list.length && side.painted.every((id, i) => list[i].id === id);
@@ -1926,7 +1962,8 @@ function redrawRiver() {
 async function loadSide() {
   const g = madeFor;
   if (!g) return;
-  const starting = side.of !== g || !side.items.length;
+  const bkey = budgetKey();
+  const starting = side.of !== g || side.budget !== bkey || !side.items.length;
   if (!starting && (side.loading || side.next == null)) return;
   const ask = ++side.ask;
   side.loading = true;
@@ -1935,9 +1972,9 @@ async function loadSide() {
   let page = starting ? 0 : side.next, first = starting;
   for (let tries = 0; page != null && tries < 3; tries++) {
     let answer = null;
-    try { answer = await getJSON(`/feed/side?g=${g}&page=${page}&deal=${order}`); } catch (e) { console.log("side wall failed", e); }
+    try { answer = await getJSON("/feed/side?" + query({ g, page, deal: order, ...budgetQuery() })); } catch (e) { console.log("side wall failed", e); }
     if (ask !== side.ask) return;                       // a newer read took over
-    if (g !== madeFor) { side.loading = false; return; }   // she changed the word meanwhile
+    if (g !== madeFor || bkey !== budgetKey()) { side.loading = false; return; }   // she changed the word or the budget meanwhile
     if (!answer || !Array.isArray(answer.items)) {
       side.loading = false;
       // No wall at all: the river stands in. A later page that fails is
@@ -1956,7 +1993,7 @@ async function loadSide() {
     }
     for (const [id, who] of Object.entries(answer.profiles || {})) if (!river.profiles[id]) river.profiles[id] = who;
     const before = first ? 0 : sideForHer().length;
-    if (first) { side.of = g; side.items = fresh; side.keys = known; side.deal = order; first = false; }
+    if (first) { side.of = g; side.budget = bkey; side.items = fresh; side.keys = known; side.deal = order; first = false; }
     else for (const it of fresh) side.items.push(it);
     side.next = Number.isInteger(answer.next) ? answer.next : null;
     if (sideForHer().length > before) {
@@ -1968,6 +2005,9 @@ async function loadSide() {
     page = side.next;
   }
   side.loading = false;
+  // Three pages and nothing of her side inside her budget: said, never the
+  // river in its place (SED-1086).
+  if (!sideForHer().length && feedBudget.range) { side.next = null; showSide(); return; }
   if (!sideForHer().length) sideFellBack();
 }
 /// No wall of her side: the river, the other side's pieces hidden.
@@ -1976,6 +2016,7 @@ function sideFellBack() {
   if (search.open && search.q) return;
   riverWall.reset(); river.shown = 0;
   if (!showMoreOfRiver()) riverState.hidden = false;
+  if (feedBudget.range && budgetCount() < PAGE) budgetTail();
 }
 /// The next page of her side's wall. One that just failed waits a moment.
 function sideMore() {
@@ -1987,14 +2028,14 @@ function sideMore() {
 /// never ask again for a page that failed or one that came back short.
 let footAsked = 0, footQueued = false;
 function nearFoot() {
-  if (!madeFor || search.open || document.getElementById("river").hidden) return;
+  if ((!madeFor && !feedBudget.range) || search.open || document.getElementById("river").hidden) return;
   if (document.getElementById("riverMore").getBoundingClientRect().top > window.innerHeight + 1200) return;
   if (sideOn()) { sideMore(); return; }
   if (showMoreOfRiver() || Date.now() - footAsked < 1500) return;
   footAsked = Date.now(); riverTail();
 }
 window.addEventListener("scroll", () => {
-  if (!madeFor || footQueued) return;
+  if ((!madeFor && !feedBudget.range) || footQueued) return;
   footQueued = true;
   requestAnimationFrame(() => { footQueued = false; nearFoot(); });
 }, { passive: true });
@@ -2008,13 +2049,15 @@ function setMadeFor(value) {
   try { localStorage.setItem(MADE_FOR_KEY, next); } catch (e) {}
   try { if (window.Wishes && window.Wishes.keepMadeFor) window.Wishes.keepMadeFor(next); } catch (e) {}
   side.down = false;
+  if (feedBudget.range) resetBudgetTail();
   paintMadeFor();
   if (search.open && search.q) runSearch(search.q);
   else {
     if (!document.getElementById("river").hidden) window.scrollTo(0, 0);
     showRiver();
   }
-  if (madeFor && (side.of !== madeFor || !side.items.length)) loadSide();
+  if (madeFor && (side.of !== madeFor || side.budget !== budgetKey() || !side.items.length)) loadSide();
+  else if (feedBudget.range && !sideOn() && budgetCount() < PAGE) budgetTail();
 }
 function paintMadeFor() {
   const word = document.getElementById("madeFor");
@@ -2042,6 +2085,187 @@ function askMadeFor() {
 document.getElementById("madeFor").setAttribute("aria-description", T.madeForHint);
 document.getElementById("madeFor").addEventListener("click", askMadeFor);
 paintMadeFor();
+
+// ---------------------------------------------------------------------------
+// Her budget (SED-1086), as in the app's FeedView: the word Filter before
+// the side's word opens her list's own sheet, in her money. Everyone: the
+// river's pieces inside it, then the worker's pages inside it (/more with
+// lo, hi, cur). Women and Men: the side's wall asked inside it (/feed/side
+// with the same), from its first page. A search keeps what is inside it.
+// An older worker ignores the budget: the pages come whole and are sorted
+// here, and /more answers no `next`, its one page then the end.
+// ---------------------------------------------------------------------------
+/// The piece's price in her money, converted as every price of the page is
+/// (the wishlist's filter's way); a piece with no currency is in hers.
+/// Null without a price: under a budget, it stays out.
+function herPrice(it) {
+  if (typeof it.pa !== "number" || !(it.pa > 0) || !isFinite(it.pa)) return null;
+  const cur = String(it.pc || VIEWER).toUpperCase();
+  if (cur === VIEWER) return it.pa;
+  if (rates && rates[cur] > 0 && rates[VIEWER]) return it.pa / rates[cur] * rates[VIEWER];
+  return it.pa;
+}
+/// Inside her budget; everything when she set none.
+function inBudget(it) {
+  const r = feedBudget.range;
+  if (!r) return true;
+  const v = herPrice(it);
+  return v != null && v >= r[0] && v <= r[1];
+}
+/// What a search shows: her side's pieces, inside her budget.
+const searchShows = (it) => madeForShows(it) && inBudget(it);
+/// The budget as the worker reads it: whole numbers of her money, no `hi`
+/// when the slider was pushed to its end.
+function budgetQuery() {
+  const r = feedBudget.range;
+  if (!r) return {};
+  const q = { lo: Math.round(r[0]), cur: VIEWER };
+  if (isFinite(r[1])) q.hi = Math.round(r[1]);
+  return q;
+}
+function budgetKey() {
+  const r = feedBudget.range;
+  return r ? `${VIEWER}-${Math.round(r[0])}-${isFinite(r[1]) ? Math.round(r[1]) : "x"}` : "";
+}
+/// A query string, its names in order, as the apps send theirs.
+const query = (o) => Object.keys(o).sort().map((k) => encodeURIComponent(k) + "=" + encodeURIComponent(o[k])).join("&");
+/// The river's wall under her budget: the river's pieces inside it, then
+/// the worker's, never hers, nor a product she has, nor a blocked member's,
+/// one card a product.
+function budgetRiver() {
+  const id = meID(), mine = id && window.Wishes ? window.Wishes.myKeys() : null, gone = blockedOwners();
+  const seen = new Set(), out = [];
+  const take = (it) => { const k = urlKey(it.u); if (seen.has(k)) return; seen.add(k); out.push(it); };
+  for (const it of riverForHer()) if (madeForShows(it) && inBudget(it)) take(it);
+  for (const it of feedBudget.tail) {
+    if (!madeForShows(it) || (id && it.o === id) || gone.includes(it.o) || (mine && mine.has(urlKey(it.u)))) continue;
+    take(it);
+  }
+  return out;
+}
+const budgetCount = () => budgetRiver().length;
+/// The slider's end: the price under which 95 of the river's priced pieces
+/// in 100 fall, in her money, rounded up (950, 1,500); its end reads "and
+/// above", so the dearest are never out of reach.
+function feedMaxPrice() {
+  const prices = river.items.map(herPrice).filter((v) => v != null).sort((a, b) => a - b);
+  if (!prices.length) return 1000;
+  const p = prices[Math.min(prices.length - 1, Math.floor(prices.length * 0.95))];
+  const step = Math.pow(10, Math.floor(Math.log10(Math.max(p, 1)))) / 2;
+  return Math.max(step, Math.ceil(p / step) * step);
+}
+/// A new budget, or a new side under one: the worker's pages read again
+/// from the river's foot.
+function resetBudgetTail() {
+  Object.assign(feedBudget, { tail: [], keys: new Set(), before: null, exhausted: false, loading: false });
+  feedBudget.ask += 1;
+}
+/// The worker's pages inside her budget, older than the river: up to ten
+/// windows of the base in one go while they bring nothing new, three tries
+/// when the worker does not answer. Her own pieces, the blocked members and
+/// the products already on the wall stay out, as the tail's.
+async function budgetTail() {
+  const fb = feedBudget;
+  if (!fb.range || fb.loading || fb.exhausted) return;
+  const ask = fb.ask;
+  fb.loading = true;
+  if (!river.shown && !sideOn() && !(search.open && search.q)) budgetState(true);
+  let before = fb.before;
+  if (before == null) {
+    const ats = river.items.map((it) => it.at).filter((v) => typeof v === "number" && isFinite(v));
+    before = ats.length ? Math.min(...ats) : Date.now();
+  }
+  let windows = 0, fails = 0, added = false;
+  while (windows < 10 && fails < 3) {
+    let page = null;
+    try { page = await getJSON("/more?" + query({ before, limit: PAGE, ...budgetQuery() })); } catch (e) { console.log("budget tail failed", e); }
+    if (ask !== fb.ask) return;
+    if (!page || !Array.isArray(page.items)) {
+      fails += 1;
+      await new Promise((r) => setTimeout(r, 2000));
+      if (ask !== fb.ask) return;
+      continue;
+    }
+    windows += 1;
+    const id = meID(), mine = id && window.Wishes ? window.Wishes.myKeys() : null, gone = blockedOwners();
+    const fresh = [];
+    for (const it of page.items) {
+      if (!it.n || !it.u || !hasPhoto(it) || looksLikeStorefront(it.u)) continue;
+      if ((id && it.o === id) || gone.includes(it.o) || (mine && mine.has(urlKey(it.u)))) continue;
+      if (!madeForShows(it) || !inBudget(it)) continue;
+      const k = urlKey(it.u);
+      if (river.keys.has(k) || fb.keys.has(k)) continue;
+      fb.keys.add(k); fresh.push(it);
+    }
+    // `next` where the following page starts, null at the end of the base;
+    // an older worker says nothing: its one page, then the end.
+    if (typeof page.next === "number" && isFinite(page.next)) { before = page.next; fb.before = page.next; }
+    else fb.exhausted = true;
+    if (fresh.length) {
+      await nameOwners(fresh.map((it) => it.o));
+      if (ask !== fb.ask) return;
+      for (const it of fresh) fb.tail.push(it);
+      added = true;
+      break;
+    }
+    if (fb.exhausted) break;
+  }
+  fb.loading = false;
+  if ((search.open && search.q) || sideOn() || document.getElementById("river").hidden) return;
+  if (added) { showMoreOfRiver(); requestAnimationFrame(nearFoot); }
+  else if (!river.shown) budgetState(false);
+}
+/// The river's state under her budget: the feed's spinner while the worker
+/// reads, else nothing inside it, said in the feed's own words; a touch
+/// opens the sheet again.
+function budgetState(loading) {
+  riverState.className = "state tall"; riverState.textContent = "";
+  if (loading) {
+    const spin = document.createElement("div"); spin.className = "spin";
+    riverState.appendChild(spin); riverState.appendChild(document.createTextNode(T.loading));
+  } else {
+    const b = document.createElement("button"); b.type = "button"; b.className = "bempty";
+    const line = document.createElement("span"); line.className = "bline"; line.textContent = T.budgetEmpty;
+    b.appendChild(line); b.appendChild(document.createTextNode(T.budgetEmptyHint));
+    b.addEventListener("click", openFeedFilter);
+    riverState.appendChild(b);
+  }
+  riverState.hidden = false;
+}
+function paintFilter() {
+  document.getElementById("feedFilterLabel").textContent = T.filter;
+  document.querySelector("#feedFilterValue .on").textContent = T.on;
+  document.getElementById("feedFilterValue").hidden = !feedBudget.range;
+}
+function openFeedFilter() {
+  const K = window.Wishes && window.Wishes.kit;
+  if (!K) return;   // the sheets come with wishes.js, read right after this script
+  K.budgetSheet([], feedBudget.range, setBudget, { max: feedMaxPrice(), openTop: true });
+}
+/// Her budget, from the sheet: a new wall, read from its top; at once from
+/// the worker when fewer than a page of the river is inside it.
+function setBudget(range) {
+  const was = budgetKey();
+  feedBudget.range = range;
+  paintFilter();
+  if (budgetKey() === was) return;
+  resetBudgetTail();
+  if (madeFor) side.down = false;
+  if (search.open && search.q) runSearch(search.q);
+  else {
+    if (!document.getElementById("river").hidden) window.scrollTo(0, 0);
+    if (!range) {
+      riverState.className = "state tall"; riverState.textContent = "";
+      const spin = document.createElement("div"); spin.className = "spin";
+      riverState.appendChild(spin); riverState.appendChild(document.createTextNode(T.loading));
+    }
+    showRiver();
+  }
+  if (madeFor) loadSide();
+  else if (range && budgetCount() < PAGE) budgetTail();
+}
+document.getElementById("feedFilter").addEventListener("click", openFeedFilter);
+paintFilter();
 
 // ---------------------------------------------------------------------------
 // The row of shops: the community's most-saved, one tile a brand, a logo
@@ -2266,7 +2490,7 @@ async function runSearch(q) {
   for (const it of items) { const k = urlKey(it.u); if (!seen.has(k)) { seen.add(k); uniq.push(it); } }
   search.results = uniq;
   // The other side's pieces stay out of a search too, as in the app.
-  const shown = uniq.filter(madeForShows);
+  const shown = uniq.filter(searchShows);
   if (!shown.length) {
     // A search that finds nothing becomes a want: the stores are one tap
     // away (FeedView.searchEmptyState, SED-622).
@@ -2853,16 +3077,16 @@ io.observe(document.getElementById("storeMore"));
 
 // Five columns or two: the wall is dealt again when the width crosses over.
 REGULAR.addEventListener("change", () => {
-  if (search.open && search.q) { riverWall.reset(); riverWall.add(search.results.filter(madeForShows), { counts: countOf, quiet: true }); }
+  if (search.open && search.q) { riverWall.reset(); riverWall.add(search.results.filter(searchShows), { counts: countOf, quiet: true }); }
   else if (sideOn()) { riverWall.reset(); showSide(); }
-  else if (madeFor) redrawRiver();
+  else if (madeFor || feedBudget.range) redrawRiver();
   else { riverWall.reset(); const n = river.shown; river.shown = 0; riverWall.add(river.items.slice(0, n), { counts: countOf, quiet: true }); river.shown = n; }
   if (store.host) { storeWall.reset(); storeWall.add(store.items, {}); }
   if (like.item) { likeWall.reset(); likeWall.add(like.items, { counts: countOf, quiet: true }); }
 });
 </script>
 <script src="/feed/account.js?v=11"></script>
-<script src="/feed/wishes.js?v=49"></script>
+<script src="/feed/wishes.js?v=50"></script>
 <script src="/feed/friends.js?v=22"></script>
 </body>
 </html>

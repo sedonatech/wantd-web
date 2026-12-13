@@ -1627,14 +1627,18 @@ function wireControls() {
 /// The app's BudgetFilterSheet for any wall: `amounts` are the pieces' prices
 /// in her money, `budget` the range in force, `onApply` gets the new one (null
 /// for all of it). Her Wishlist and a visited list both open it, as in the app.
-function budgetSheet(amounts, budget, onApply) {
+/// The feed's (SED-1086, `openTop`): its slider ends at `max`, short of the
+/// dearest piece of the whole community, so its end means "and above"
+/// ("£950+") and keeps no ceiling (Infinity).
+function budgetSheet(amounts, budget, onApply, opts = {}) {
   // The app's BudgetFilterSheet, measure for measure (HomeView.swift):
   // Filter / Your budget, a glass card with From → To over the RangeSlider,
   // then Reset and Apply at the foot of a medium sheet.
   openSheet((panel) => {
     panel.classList.add("budget"); $("wSheet").classList.add("budget");
     const head = el("div", "bhead"); head.appendChild(el("h2", null, W.filter)); head.appendChild(el("p", null, W.yourBudget)); panel.appendChild(head);
-    const max = Math.max(1, Math.ceil(Math.max(0, ...amounts.map((v) => v || 0))));
+    const max = opts.max > 0 ? opts.max : Math.max(1, Math.ceil(Math.max(0, ...amounts.map((v) => v || 0))));
+    const andAbove = () => !!opts.openTop && hi >= max;
     let lo = budget ? Math.max(0, Math.min(budget[0], max)) : 0;
     let hi = budget ? Math.max(0, Math.min(budget[1], max)) : max;
     const fmt = (v) => VIEWER ? money(Math.round(v), VIEWER) : String(Math.round(v));
@@ -1655,11 +1659,11 @@ function budgetSheet(amounts, budget, onApply) {
     const span = max, gap = span * 0.01;
     const rtl = () => document.documentElement.dir === "rtl";
     const draw = (animate) => {
-      rollNumber(fromV, fmt(lo), animate); rollNumber(toV, fmt(hi), animate);
+      rollNumber(fromV, fmt(lo), animate); rollNumber(toV, fmt(hi) + (andAbove() ? "+" : ""), animate);
       thumbLo.style.insetInlineStart = (lo / span * 100) + "%"; thumbHi.style.insetInlineStart = (hi / span * 100) + "%";
       fill.style.insetInlineStart = (lo / span * 100) + "%"; fill.style.width = (Math.max(0, hi - lo) / span * 100) + "%";
       thumbLo.setAttribute("aria-valuenow", String(Math.round(lo))); thumbLo.setAttribute("aria-valuetext", fmt(lo));
-      thumbHi.setAttribute("aria-valuenow", String(Math.round(hi))); thumbHi.setAttribute("aria-valuetext", fmt(hi));
+      thumbHi.setAttribute("aria-valuenow", String(Math.round(hi))); thumbHi.setAttribute("aria-valuetext", fmt(hi) + (andAbove() ? "+" : ""));
     };
     const setLo = (v) => { lo = Math.min(Math.max(0, v), hi - gap); draw(true); };
     const setHi = (v) => { hi = Math.max(Math.min(span, v), lo + gap); draw(true); };
@@ -1706,7 +1710,7 @@ function budgetSheet(amounts, budget, onApply) {
     reset.addEventListener("click", () => { onApply(null); closeSheet(); });
     const apply = el("button", "prominent", W.apply); apply.type = "button";
     apply.addEventListener("click", () => {
-      const l = Math.round(lo), h = Math.round(hi);
+      const l = Math.round(lo), h = andAbove() ? Infinity : Math.round(hi);
       onApply((l <= 0 && h >= max) ? null : [l, h]);
       closeSheet();
     });
