@@ -1549,48 +1549,22 @@ function askGranted(it) {
 }
 
 // The quiet lines under Shop on her own piece (ProductDetailView.actionButtons).
-/// A piece passed on, the same from her list, someone else's or the feed
-/// (the apps' Share, Agathe 13/12/2026): its real photo, its name and its
-/// Wantd link in the system's share sheet, else the link copied. The link
-/// rides once, in the text: given apart as well, WhatsApp pasted it twice.
-/// The photo is read as the piece opens (the worker's /share-photo, since a
-/// browser may not read a shop's picture), so the sheet opens at once.
-const SHARE_PHOTO = "https://wantd-reserve.wantd-reserve.workers.dev/share-photo/";
-const sharePhotos = new Map();
-async function asJPEG(blob) {
-  const bmp = await createImageBitmap(blob);
-  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-  g.drawImage(bmp, 0, 0, c.width, c.height);
-  return await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.9));
-}
-function readySharePhoto(it) {
-  const id = String(it.id || "").toUpperCase();
-  if (!id || sharePhotos.has(id) || !navigator.share || !navigator.canShare) return;
-  sharePhotos.set(id, null);
-  fetch(SHARE_PHOTO + id).then((r) => (r.ok ? r.blob() : null)).then(async (b) => {
-    if (!b || !/^image\//.test(b.type)) return;
-    const jpeg = await asJPEG(b);
-    if (!jpeg) return;
-    const file = new File([jpeg], "wantd.jpg", { type: "image/jpeg" });
-    if (navigator.canShare({ files: [file] })) sharePhotos.set(id, file);
-  }).catch(() => {});
-}
+/// A piece passed on, the same from her list, someone else's or the feed,
+/// and the same on iPhone and Android (Agathe 13/12/2026: "cohérence
+/// parfaite entre Android, iOS et web, tout le temps"): its Wantd link
+/// alone, in the system's share sheet, else copied. The link carries its own
+/// preview, the piece's photo and name, written by the server for WhatsApp
+/// and the others, as Pinterest's links do. `copied` says so beside the line.
 async function sharePiece(it, copied) {
   const url = "https://wantd.sedonatech.uk/i/" + String(it.id).toLowerCase();
-  const text = (it.n ? it.n + "\n" : "") + url;
   if (navigator.share) {
-    const photo = sharePhotos.get(String(it.id || "").toUpperCase());
-    try { await navigator.share(photo ? { files: [photo], text } : { text }); } catch (e) {}
+    try { await navigator.share({ url }); } catch (e) {}
     return;
   }
   try { await navigator.clipboard.writeText(url); if (copied) copied(); } catch (e) {}
 }
 /// The line "Share", and "Link copied" under it a moment when copied.
 function shareLine(it) {
-  readySharePhoto(it);
   const line = quietLine(W.share, () => sharePiece(it, () => {
     const note = el("div", "fstatus", W.copied);
     line.insertAdjacentElement("afterend", note);
