@@ -2059,7 +2059,8 @@ const LOGO_RETRY_MS = 30000;  // the worker's Retry-After on "not known yet"
 const STORES_MIN = 4;         // under that, no row
 // Partners only (Agathe, 9 Dec 2026: "dans les popular stores, il faut qu'il
 // n'y ait que les boutiques partenaires"): a piece counts when its shop is in
-// the tracked links' table. Before the table is here, no row.
+// the tracked links' table. Before the table is here, no row. The shops the
+// table pins go first (pinnedFirst).
 function rankedStores(items, limit) {
   const aff = window.WantdAffiliate;
   if (!aff) return [];
@@ -2082,7 +2083,28 @@ function rankedStores(items, limit) {
     b.count += e.count;
     if (e.count > b.best || (e.count === b.best && domain < b.domain)) { b.domain = domain; b.name = e.name; b.best = e.count; }
   }
-  return [...byBrand.values()].sort((a, b) => b.count - a.count || (a.domain < b.domain ? -1 : 1)).slice(0, limit);
+  const ordered = [...byBrand.values()].sort((a, b) => b.count - a.count || (a.domain < b.domain ? -1 : 1));
+  return pinnedFirst(ordered, (aff.table && aff.table.pins) || []).slice(0, limit);
+}
+// The shops the worker pins (store_pins.js, Agathe 13 Dec 2026: Dore & Rose
+// has a place in Popular Stores), first and in the list's order, whatever
+// their count, even none: the tile opens the shop's page by its site, as any
+// other. A pinned brand's own tile leaves the rest of the row, so it is never
+// there twice. No pin, the row as before (iOS PopularStore.pinnedFirst).
+function pinnedFirst(ordered, pins) {
+  if (!Array.isArray(pins) || !pins.length) return ordered;
+  const front = [], taken = new Set();
+  for (const pin of pins) {
+    const domain = siteOf(String((pin && pin.d) || "").trim());
+    if (!domain || !domain.includes(".")) continue;
+    const key = brandOf(domain);
+    if (taken.has(key)) continue;
+    taken.add(key);
+    const held = ordered.find((s) => brandOf(s.domain) === key);
+    const name = String((pin && pin.name) || "").trim() || (held && held.name) || domain.split(".")[0].replace(/^./, (c) => c.toUpperCase());
+    front.push({ domain, name, count: held ? held.count : 0, best: held ? held.best : 0 });
+  }
+  return front.concat(ordered.filter((s) => !taken.has(brandOf(s.domain))));
 }
 async function buildStores(laterTry) {
   const stamp = ++storesBuilt;
