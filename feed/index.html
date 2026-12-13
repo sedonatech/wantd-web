@@ -1589,9 +1589,31 @@ function looksLikeStorefront(u) {
     return segs.length === 1 && segs[0].length <= 8 && !/\d/.test(segs[0]);
   } catch (e) { return false; }
 }
+// The members the river does not name (SED-822, 13 Dec 2026): the feed
+// carries only the people its cards name, as the apps' /feed/v2 does; a
+// piece from the tail, the search or a shop names its owner here, a hundred
+// at a time, by her own key. Asked once per member and page.
+const namesAsked = new Set();
+async function nameOwners(ids) {
+  const missing = [...new Set(ids)].filter((o) => o && !river.profiles[o] && !namesAsked.has(o) && /^_[0-9a-f]{32}$/.test(o));
+  if (!missing.length) return false;
+  missing.forEach((o) => namesAsked.add(o));
+  let named = false;
+  for (let i = 0; i < missing.length; i += 100) {
+    try {
+      const a = await getJSON("/people?owners=" + missing.slice(i, i + 100).join(","));
+      for (const p of a.people || []) if (p.o && !river.profiles[p.o]) { const { o, ...who } = p; river.profiles[o] = who; named = true; }
+    } catch (e) { console.log("names failed", e); }
+  }
+  return named;
+}
 function takeIn(index, firstPage) {
+  // /feed/v2 sends no pairs (SED-822): they are each card's address beside
+  // who holds its post (aw), exactly what /feed wrote out, read from the
+  // cards. A page of /more or /first is taken as before.
+  const pairs = index.rewants || (index.v === 2 ? (index.items || []).flatMap((it) => (it.u && Array.isArray(it.aw) ? it.aw.map((m) => [it.u, m]) : [])) : []);
   // One member, one want: /feed/first then /feed bring the same pairs twice.
-  for (const [u, who] of index.rewants || []) {
+  for (const [u, who] of pairs) {
     const k = urlKey(u), pair = k + "|" + who;
     if (river.pairs.has(pair)) continue;
     river.pairs.add(pair);
@@ -1805,7 +1827,7 @@ async function loadRiver() {
   if (first) { takeIn(first, false); showMoreOfRiver(); buildStores(); }
   let full = null;
   for (let tries = 0; tries < 4 && !full; tries++) {
-    try { full = await getJSON("/feed"); } catch (e) { riverState.innerHTML = '<div class="spin"></div>' + T.onItsWay; await new Promise((r) => setTimeout(r, 3000 * (tries + 1))); }
+    try { full = await getJSON("/feed/v2"); } catch (e) { riverState.innerHTML = '<div class="spin"></div>' + T.onItsWay; await new Promise((r) => setTimeout(r, 3000 * (tries + 1))); }
   }
   if (full) {
     takeIn(full, false);
@@ -2538,14 +2560,23 @@ function openPiece(it, fromHistory, fromLink) {
   // 2026-09-05).
   const note = (it.note || "").trim();
   if (note && ((window.Wishes && window.Wishes.isMine(it)) || it._visited)) { const n = document.createElement("p"); n.className = "note"; n.textContent = note; body.appendChild(n); }
-  const who = meID() && it.o !== meID() ? (ownerName(it) || (window.Friends ? window.Friends.ownerName(it) : "")) : "";
-  if (who) {
+  const fromLine = () => {
+    const who = meID() && it.o !== meID() ? (ownerName(it) || (window.Friends ? window.Friends.ownerName(it) : "")) : "";
+    if (!who) return null;
     const f = document.createElement("span"); f.className = "from"; f.textContent = T.from(who);
     const h = (river.profiles[it.o] && river.profiles[it.o].h) || (window.Friends ? window.Friends.ownerHandle(it) : "");
     if (h) { f.classList.add("linked"); f.setAttribute("role", "link"); f.tabIndex = 0; f.addEventListener("click", () => { closePiece(true); go({ tab: "friends", u: h }); }); }
-    body.appendChild(f);
-  }
+    return f;
+  };
+  const from = fromLine();
+  if (from) body.appendChild(from);
   const acts = document.createElement("div"); acts.className = "acts";
+  // An owner the river does not name (SED-822): asked of the worker, her
+  // line lands above the buttons as soon as she is known.
+  if (!from && meID() && it.o && it.o !== meID()) nameOwners([it.o]).then((named) => {
+    const late = named && acts.isConnected ? fromLine() : null;
+    if (late) body.insertBefore(late, acts);
+  });
   if (it.u) {
     const a = document.createElement("a"); a.className = "shop"; a.target = "_blank"; a.rel = "noopener";
     a.textContent = T.shop;
