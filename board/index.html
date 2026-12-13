@@ -173,6 +173,7 @@
   #piece .bp { font-size: 12px; font-weight: 400; color: var(--ink-soft); margin-top: 2px; }
   #piece .host { font-size: 12px; font-weight: 300; color: var(--ink-soft); margin-top: 4px; }
   #piece .kept { font-size: 13px; font-weight: 300; color: var(--ink-soft); margin-top: 10px; }
+  #piece .note { font-family: Georgia, serif; font-style: italic; font-size: 14px; font-weight: 300; color: var(--ink-soft); margin-top: 10px; white-space: pre-wrap; }
 
   /* One black bar for the main act, quiet underlined words below: the
      museum grammar of the app's product card. */
@@ -697,6 +698,7 @@ function openPiece(it) {
   if (it.price) add("pz", it.price, true);
   if (it.price && it.basePrice) add("bp", it.basePrice);
   if (host) add("host", host);
+  if (it.note) add("note", it.note);
   if (it.keptWith) add("kept", "A gift here pleases " + it.keptWith + " too.");
 
   if (it.url) {
@@ -1619,6 +1621,10 @@ async function loadWishlist(handle) {
         })(),
         // Her star (SED-1003).
         mostWanted: f.mostWanted?.value === 1,
+        // Size, colour, the words she wrote: for whoever opens her list, the
+        // people who might gift it, never the feed (Agathe, 13 Dec 2026:
+        // "les gens ne voient pas les personal notes" on the web).
+        note: (f.personalNote?.value || "").trim(),
         recordName: r.recordName
       };
     })

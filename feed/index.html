@@ -2818,9 +2818,18 @@ function openDeepLink() {
   const base = new URL(location.href); base.searchParams.delete("p");
   history.replaceState(stateNow({}), "", base);
   const it = findPiece(p);
-  if (it) { openPiece(it, false, true); return; }
-  // Not among the pieces here: read by its id (any piece of the public base).
-  if (window.Wishes && window.Wishes.readPiece) window.Wishes.readPiece(p).then((found) => { if (found && !pieceOpen) openPiece(found, false, true); }).catch(() => {});
+  if (it && window.Wishes && window.Wishes.isMine && window.Wishes.isMine(it)) { openPiece(it, false, true); return; }
+  // A piece's link opens it as the apps do (Agathe, 13 Dec 2026: the notes
+  // went unseen on the web): her size, her colour, her star, for whoever she
+  // sent it to. The river's copy opens at once and is never marked, so the
+  // feed keeps the note to itself; the note comes with the piece's own read.
+  const shown = it ? Object.assign({}, it, { _visited: true }) : null;
+  if (shown) openPiece(shown, false, true);
+  if (window.Wishes && window.Wishes.readPiece) window.Wishes.readPiece(p).then((found) => {
+    if (!found) return;
+    if (!shown) { if (!pieceOpen) openPiece(Object.assign(found, { _visited: true }), false, true); return; }
+    if (found.note && !shown.note && pieceOpen === shown) { shown.note = found.note; openPiece(shown, true, true); }
+  }).catch(() => {});
 }
 (function start() {
   const u = new URL(location.href);
