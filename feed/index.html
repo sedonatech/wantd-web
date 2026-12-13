@@ -1302,7 +1302,19 @@ function money(amount, currency) {
     return new Intl.NumberFormat(LOCALE, { style: "currency", currency, currencyDisplay: own ? "narrowSymbol" : "symbol", minimumFractionDigits: 0, maximumFractionDigits: NO_CENTS.includes(String(currency).toUpperCase()) ? 0 : 2 }).format(amount);
   } catch (e) { return Math.round(amount) + " " + currency; }
 }
+/// The same piece at her own country's door of its shop, in her own money
+/// (SED-1087, WishItem.localOffer): a Garage hoodie saved at
+/// garageclothing.com/us/ in US dollars, seen from Canada, at its Canadian
+/// price, and Shop opens the Canadian page. Null when the piece already
+/// speaks her money.
+function localOffer(it) {
+  if (!VIEWER || !it || !it.lp || String(it.pc || "").toUpperCase() === VIEWER) return null;
+  const o = it.lp[VIEWER];
+  return Array.isArray(o) && typeof o[0] === "number" && o[0] > 0 && /^https?:\/\//.test(String(o[1] || "")) ? { amount: o[0], url: o[1] } : null;
+}
 function priceOf(it) {
+  const local = localOffer(it);
+  if (local) return money(local.amount, VIEWER);
   if (typeof it.pa === "number" && it.pc) {
     const cur = it.pc.toUpperCase();
     if (VIEWER && cur !== VIEWER && rates && rates[cur] > 0 && rates[VIEWER]) {
@@ -1316,6 +1328,7 @@ function priceOf(it) {
 /// The shop's own "was" for the price shown (SED-980, WishItem.shownWas),
 /// in the same money as priceOf: converted and rounded alike.
 function wasOf(it) {
+  if (localOffer(it)) return null;
   if (typeof it.pw !== "number" || typeof it.pa !== "number" || !it.pc || !(it.pa > 0) || !(it.pw > it.pa * 1.01)) return null;
   const cur = it.pc.toUpperCase();
   if (VIEWER && cur !== VIEWER && rates && rates[cur] > 0 && rates[VIEWER]) {
@@ -2602,9 +2615,9 @@ function openPiece(it, fromHistory, fromLink) {
   if (it.u) {
     const a = document.createElement("a"); a.className = "shop"; a.target = "_blank"; a.rel = "noopener";
     a.textContent = T.shop;
-    a.href = shopURL(it.u, { brand: it.b || it.s || "", name: it.n || "" });
+    a.href = shopURL((localOffer(it) || {}).url || it.u, { brand: it.b || it.s || "", name: it.n || "" });
     // The table may land after the page: the link is decided at the click.
-    a.addEventListener("click", () => { a.href = shopURL(it.u, { brand: it.b || it.s || "", name: it.n || "" }); });
+    a.addEventListener("click", () => { a.href = shopURL((localOffer(it) || {}).url || it.u, { brand: it.b || it.s || "", name: it.n || "" }); });
     acts.appendChild(a);
   }
   if (window.Wishes && window.Wishes.isMine(it)) for (const line of window.Wishes.ownActions(it)) acts.appendChild(line);
