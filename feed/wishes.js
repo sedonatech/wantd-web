@@ -1780,7 +1780,7 @@ function rollNumber(node, text, animate) {
 // from day one, are written at "Open my list". A member never sees it: it
 // opens only when her profile was read and there is none.
 // ---------------------------------------------------------------------------
-const HEARD = ["A friend told me", "TikTok", "Instagram", "Pinterest", "The App Store", "Somewhere else"];
+const HEARD = ["A friend told me", "TikTok", "Instagram", "Pinterest", "YouTube", "X", "The App Store", "Somewhere else"];
 const entry = { open: false, preview: false, name: "", hasBirthday: false, birthday: null, heard: null, other: "", heardSent: false, handle: null, chain: Promise.resolve(true) };
 // ---------------------------------------------------------------------------
 // Edit profile (SED-967): the app's ProfileEditSheet, field for field. Her
@@ -2756,7 +2756,7 @@ function heardScreen() {
     where.addEventListener("input", () => { entry.other = where.value; });
     const go = cardBar(W.cont, () => { sendHeard(); readyScreen(); });
     for (const source of HEARD) {
-      // TikTok, Instagram, Pinterest: names, never translated.
+      // TikTok, Instagram, Pinterest, YouTube, X: names, never translated.
       const b = el("button", null, ({ "A friend told me": W.heardFriend, "The App Store": W.heardStore, "Somewhere else": W.heardElse })[source] || source); b.type = "button";
       b.addEventListener("click", () => {
         entry.heard = source;
