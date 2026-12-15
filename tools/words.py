@@ -36,7 +36,7 @@ MAP = {
     "W": {
         "wantsN": "%lld wants", "followersN": "%lld followers",
         "shareAsk": "%@ wants to share the %@ list with you.",
-        "heardFriend": "A friend told me", "heardStore": "The App Store", "heardElse": "Somewhere else",
+        "heardFamily": "Family and friends", "heardStore": "The App Store", "heardElse": "Somewhere else",
         "deleteListAsk": "Delete %@?",
         "shareTitle": "%@'s WANTD",
         "offersYou": "%@ offers you %@.", "promiseCovers": "Their promise covers %@ of %@.", "willSee": "%@ will see the piece you chose and give it to you.",

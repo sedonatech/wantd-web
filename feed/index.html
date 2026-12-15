@@ -42,7 +42,7 @@
   var asked = /[?&]lang=([A-Za-z-]+)/.exec(location.search);
   if (asked && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && (asked[1] === "en" || known.indexOf(asked[1]) >= 0)) pick = asked[1];
   window.WANTD_LANG = pick;
-  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=16"><\/script>');
+  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=17"><\/script>');
 })();
 </script>
 <script src="/feed/ck.js?v=1"></script>
@@ -803,8 +803,8 @@
   #wEnter.leaving { opacity: 0; transform: scale(1.12); filter: blur(8px); pointer-events: none; }
   #wEnter .epage { position: relative; margin: auto; width: 100%; max-width: 430px; min-height: min(100%, 800px); padding: calc(20px + env(safe-area-inset-top)) 30px calc(52px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; transition: opacity 0.4s ease; }
   #wEnter .epage.out { position: absolute; left: 0; right: 0; top: 0; bottom: 0; opacity: 0; pointer-events: none; }
-  #wEnter .set { opacity: 0; transform: translateY(12px); transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1), transform 0.65s cubic-bezier(0.16, 1, 0.3, 1); transition-delay: var(--d, 0s); }
-  #wEnter .epage.in .set { opacity: 1; transform: none; }
+  /* One crossfade from page to page, nothing rises or moves inside it (Agathe, 15 Dec 2026: "les mots, ils sautent"). */
+  #wEnter .epage:not(.in) { opacity: 0; }
   #wEnter .eword { font-size: 22px; font-weight: 600; letter-spacing: -0.5px; }
   #wEnter .espace { flex: 1 1 0; min-height: 40px; }
   #wEnter .espace.small { min-height: 16px; }
@@ -830,7 +830,9 @@
   #wEnter .erow { height: 34px; line-height: 34px; text-align: center; font-size: 21px; font-weight: 400; white-space: nowrap; scroll-snap-align: center; cursor: pointer; opacity: 0.18; }
   /* Where she heard of us. */
   #wEnter .eheard { margin-top: 18px; }
-  #wEnter .eheard button { display: block; width: 100%; text-align: left; padding: 12px 0; font-size: 16px; font-weight: 400; color: rgba(246,244,238,0.55); transition: color 0.18s ease; }
+  #wEnter .eheard button { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 12px 0; font-size: 16px; font-weight: 400; color: rgba(246,244,238,0.55); transition: color 0.18s ease; }
+  #wEnter .eheard svg { flex: none; width: 18px; height: 18px; margin: 2px; fill: currentColor; }
+  #wEnter .eheard svg.line { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
   #wEnter .eheard button.on { font-weight: 500; color: #F6F4EE; }
   #wEnter .eheard button + button { border-top: 1px solid rgba(246,244,238,0.14); }
   #wEnter .ewhere { font-size: 16px; font-weight: 400; margin-top: 14px; }
@@ -853,7 +855,7 @@
   #wEnter .epage.ready.a3 .ebar { opacity: 1; pointer-events: auto; }
   #wEnter .epage.ready.a3 .ebar:active { transform: scale(0.985); opacity: 0.88; }
   @media (prefers-reduced-motion: reduce) {
-    #wEnter, #wEnter .epage, #wEnter .set, #wEnter .ewelcome .to, #wEnter .ewelcome .mark, #wEnter .epage.ready .ebar { transition: none; }
+    #wEnter, #wEnter .epage, #wEnter .ewelcome .to, #wEnter .ewelcome .mark, #wEnter .epage.ready .ebar { transition: none; }
     #wEnter.leaving { transform: none; filter: none; }
   }
 
@@ -2875,7 +2877,7 @@ REGULAR.addEventListener("change", () => {
 });
 </script>
 <script src="/feed/account.js?v=11"></script>
-<script src="/feed/wishes.js?v=50"></script>
+<script src="/feed/wishes.js?v=51"></script>
 <script src="/feed/friends.js?v=22"></script>
 </body>
 </html>
