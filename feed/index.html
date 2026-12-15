@@ -182,17 +182,13 @@
   }
   .icon-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
   @media (pointer: coarse) { .icon-btn { min-width: 44px; min-height: 44px; } }
-  /* Whose pieces the feed shows (SED-1024), in a word at the loupe's left as
-     in the app's header: ink for everyone, cobalt once it is a side. It sits
-     on the label's baseline, as the app's row does (firstTextBaseline). */
-  .mfor { margin-inline-start: auto; height: 28px; padding: 0 8px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 300; color: var(--ink); white-space: nowrap; }
-  .mfor.side { color: var(--cobalt); }
-  @media (pointer: coarse) { .mfor { min-height: 44px; } }
-  /* Her budget (SED-1086), the word of her list's bar before the side's
-     word: "Filter", and "· On" while one is set. */
-  .mfor + .mfor { margin-inline-start: 0; }
-  .mfor .dot { margin: 0 4px; opacity: 0.35; }
-  .mfor .on { color: var(--ink-soft); }
+  /* The feed's one Filter (SED-1086, Agathe 15 Dec 2026: "un filter où il y
+     aura gender et les prix"), the word of her list's bar without Sort:
+     "Filter", and "· On" while a side or a budget is set. Whose pieces
+     (SED-1024) and her budget live in its sheet. */
+  .ffilter { margin-inline-start: auto; min-height: 44px; padding: 0 8px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 300; color: var(--ink); white-space: nowrap; }
+  .ffilter .dot { margin: 0 4px; opacity: 0.35; }
+  .ffilter .on { color: var(--ink-soft); }
 
   /* Search: one quiet capsule. */
   .search { margin: 10px 0 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -635,15 +631,17 @@
   .bfoot .prominent { background: var(--ink); color: var(--ivory); box-shadow: 0 0 0 0.5px rgba(14,14,15,0.4); }
   .bfoot button:active { transform: scale(0.97); transition: transform 0.12s ease-out; }
   #wSheet .grab { width: 38px; height: 4px; border-radius: 2px; background: var(--ink-soft); opacity: 0.3; margin: 10px auto 0; }
-  /* Whose pieces the feed shows (SED-1024), the app's MadeForSheet: the
-     question, then three underlined words, the chosen one in cobalt; as
-     tall as what it says, no handle. */
-  #wSheet .panel.mfsheet { min-height: 0; padding: 26px 28px 18px; }
-  #wSheet .panel.mfsheet .grab { display: none; }
-  .mftitle { font-size: 28px; font-weight: 600; letter-spacing: -0.7px; line-height: 1.2; color: var(--ink); }
-  .mfwords { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 14px; }
-  .mfwords button { min-height: 44px; display: inline-flex; align-items: center; font-size: 17px; font-weight: 300; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-  .mfwords button.on { font-weight: 400; color: var(--cobalt); }
+  /* The feed's Filter sheet (SED-1086): Women, Men and Everyone side by side
+     in a card like the budget's, above it, the chosen one in cobalt; the
+     sheet as tall as what it holds. */
+  #wSheet .panel.budget.sided { height: auto; min-height: 0; }
+  .wsides { margin-top: 25.6px; padding: 8px 12px; border-radius: 22px; background: #fff; display: grid; grid-template-columns: 1fr 1fr 1fr;
+    box-shadow: 0 0 0 0.5px rgba(14,14,15,0.24), 0 0 10px rgba(14,14,15,0.035), 0 7px 22px rgba(14,14,15,0.08); }
+  @media (prefers-color-scheme: dark) { .wsides { background: color-mix(in srgb, var(--ivory) 84%, #fff); box-shadow: 0 0 0 0.5px rgba(255,255,255,0.16); } }
+  .wsides button { min-width: 0; min-height: 44px; padding: 0 4px; font-size: 15px; font-weight: 300; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wsides button.on { font-weight: 400; color: var(--cobalt); text-decoration: underline; text-underline-offset: 3px; }
+  .wsides + .blab { display: block; text-align: center; margin-top: 22px; font-size: 11px; line-height: 12.96px; font-weight: 300; letter-spacing: 0.4px; color: var(--ink-soft); }
+  .blab + .wbudget { margin-top: 8px; }
   .whead { text-align: center; padding: 18px 0 20px; }
   .whead.left { text-align: left; padding-top: 18px; }
   .wtitle { font-family: var(--serif); font-size: 28px; font-weight: 300; font-style: italic; color: var(--ink); }
@@ -868,7 +866,6 @@
 
   @media (max-width: 767px) {
     #wSheet .panel { left: 0; top: auto; bottom: 0; width: 100%; max-height: calc(100vh - 60px); transform: translate(0, 40px); border-radius: 22px 22px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
-    #wSheet .panel.mfsheet { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
     #wSheet.in .panel { transform: translate(0, 0); }
     .wctl .gridsel { display: none; }
   }
@@ -957,8 +954,7 @@
     <div class="head">
       <span class="label" id="storesLabel" data-t="stores" hidden>Popular Stores</span>
       <span></span>
-      <button type="button" class="mfor" id="feedFilter"><span id="feedFilterLabel"></span><span id="feedFilterValue" hidden><span class="dot">·</span><span class="on"></span></span></button>
-      <button type="button" class="mfor" id="madeFor"></button>
+      <button type="button" class="ffilter" id="feedFilter"><span id="feedFilterLabel"></span><span id="feedFilterValue" hidden><span class="dot">·</span><span class="on"></span></span></button>
       <button type="button" class="icon-btn" id="searchToggle" aria-label="Search">
         <svg id="loupe" viewBox="0 0 16 16"><circle cx="6.8" cy="6.8" r="5.2"/><path d="M10.6 10.6 L15 15"/></svg>
         <svg id="xmark" viewBox="0 0 16 16" hidden><path d="M3 3 L13 13 M13 3 L3 13"/></svg>
@@ -2050,7 +2046,7 @@ function setMadeFor(value) {
   try { if (window.Wishes && window.Wishes.keepMadeFor) window.Wishes.keepMadeFor(next); } catch (e) {}
   side.down = false;
   if (feedBudget.range) resetBudgetTail();
-  paintMadeFor();
+  paintFilter();
   if (search.open && search.q) runSearch(search.q);
   else {
     if (!document.getElementById("river").hidden) window.scrollTo(0, 0);
@@ -2059,32 +2055,6 @@ function setMadeFor(value) {
   if (madeFor && (side.of !== madeFor || side.budget !== budgetKey() || !side.items.length)) loadSide();
   else if (feedBudget.range && !sideOn() && budgetCount() < PAGE) budgetTail();
 }
-function paintMadeFor() {
-  const word = document.getElementById("madeFor");
-  word.textContent = T[MADE_FOR.find((m) => m[0] === madeFor)[1]];
-  word.classList.toggle("side", !!madeFor);
-}
-/// The three words (the app's MadeForSheet): one touch chooses, closes the
-/// sheet and changes the wall.
-function askMadeFor() {
-  const K = window.Wishes && window.Wishes.kit;
-  if (!K) return;   // the sheets come with wishes.js, read right after this script
-  K.openSheet((panel) => {
-    panel.classList.add("mfsheet");
-    panel.appendChild(K.el("h2", "mftitle", T.madeForAsk));
-    const list = K.el("div", "mfwords");
-    for (const [value, key] of MADE_FOR) {
-      const b = K.el("button", value === madeFor ? "on" : null, T[key]); b.type = "button";
-      if (value === madeFor) b.setAttribute("aria-current", "true");
-      b.addEventListener("click", () => { K.closeSheet(); setMadeFor(value); });
-      list.appendChild(b);
-    }
-    panel.appendChild(list);
-  });
-}
-document.getElementById("madeFor").setAttribute("aria-description", T.madeForHint);
-document.getElementById("madeFor").addEventListener("click", askMadeFor);
-paintMadeFor();
 
 // ---------------------------------------------------------------------------
 // Her budget (SED-1086), as in the app's FeedView: the word Filter before
@@ -2232,15 +2202,32 @@ function budgetState(loading) {
   }
   riverState.hidden = false;
 }
+/// The feed's one Filter (Agathe, 15 Dec 2026: "un filter où il y aura
+/// gender et les prix"), the word of her list's bar without Sort: "· On"
+/// while a side or a budget is set.
 function paintFilter() {
   document.getElementById("feedFilterLabel").textContent = T.filter;
   document.querySelector("#feedFilterValue .on").textContent = T.on;
-  document.getElementById("feedFilterValue").hidden = !feedBudget.range;
+  document.getElementById("feedFilterValue").hidden = !feedBudget.range && !madeFor;
 }
 function openFeedFilter() {
   const K = window.Wishes && window.Wishes.kit;
   if (!K) return;   // the sheets come with wishes.js, read right after this script
-  K.budgetSheet([], feedBudget.range, setBudget, { max: feedMaxPrice(), openTop: true });
+  K.budgetSheet([], feedBudget.range, null, {
+    max: feedMaxPrice(), openTop: true,
+    sides: MADE_FOR.map(([value, key]) => [value, T[key]]), side: madeFor, onFilter: applyFilter,
+  });
+}
+/// Whose pieces and her budget, from the sheet, together: a new side is
+/// chosen as it always was (kept, the wall read afresh from its top), under
+/// the new budget already; the same side, only the budget changes.
+function applyFilter(range, value) {
+  const next = value === "w" || value === "m" ? value : "";
+  if (next === madeFor) { setBudget(range); return; }
+  const was = budgetKey();
+  feedBudget.range = range;
+  if (budgetKey() !== was) resetBudgetTail();
+  setMadeFor(next);
 }
 /// Her budget, from the sheet: a new wall, read from its top; at once from
 /// the worker when fewer than a page of the river is inside it.
@@ -2264,6 +2251,7 @@ function setBudget(range) {
   if (madeFor) loadSide();
   else if (range && budgetCount() < PAGE) budgetTail();
 }
+document.getElementById("feedFilter").setAttribute("aria-description", T.madeForHint);
 document.getElementById("feedFilter").addEventListener("click", openFeedFilter);
 paintFilter();
 
@@ -3086,7 +3074,7 @@ REGULAR.addEventListener("change", () => {
 });
 </script>
 <script src="/feed/account.js?v=11"></script>
-<script src="/feed/wishes.js?v=50"></script>
+<script src="/feed/wishes.js?v=51"></script>
 <script src="/feed/friends.js?v=22"></script>
 </body>
 </html>

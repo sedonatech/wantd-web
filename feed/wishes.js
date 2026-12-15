@@ -770,7 +770,7 @@ function openSheet(build) {
   closeSheet(true);
   const root = $("wSheet"), panel = $("wSheetPanel");
   panel.innerHTML = '<div class="grab"></div>';
-  panel.classList.remove("budget", "mfsheet", "chat", "better"); root.classList.remove("budget");
+  panel.classList.remove("budget", "sided", "chat", "better"); root.classList.remove("budget");
   panel.style.bottom = ""; chat.paint = null;
   build(panel);
   root.classList.add("on");
@@ -1629,14 +1629,38 @@ function wireControls() {
 /// for all of it). Her Wishlist and a visited list both open it, as in the app.
 /// The feed's (SED-1086, `openTop`): its slider ends at `max`, short of the
 /// dearest piece of the whole community, so its end means "and above"
-/// ("£950+") and keeps no ceiling (Infinity).
+/// ("£950+") and keeps no ceiling (Infinity). The feed's one Filter (Agathe,
+/// 15 Dec 2026: "un filter où il y aura gender et les prix") adds whose
+/// pieces above the budget: `sides` [[value, word]], `side` the one in force,
+/// and `onFilter(range, side)` gets both together (Reset: the first side,
+/// "" for Everyone, and no budget) in place of `onApply`.
 function budgetSheet(amounts, budget, onApply, opts = {}) {
+  const sided = Array.isArray(opts.sides) && typeof opts.onFilter === "function";
   // The app's BudgetFilterSheet, measure for measure (HomeView.swift):
   // Filter / Your budget, a glass card with From → To over the RangeSlider,
   // then Reset and Apply at the foot of a medium sheet.
   openSheet((panel) => {
     panel.classList.add("budget"); $("wSheet").classList.add("budget");
-    const head = el("div", "bhead"); head.appendChild(el("h2", null, W.filter)); head.appendChild(el("p", null, W.yourBudget)); panel.appendChild(head);
+    const head = el("div", "bhead"); head.appendChild(el("h2", null, W.filter)); if (!sided) head.appendChild(el("p", null, W.yourBudget)); panel.appendChild(head);
+    // Women, Men, Everyone, side by side in a card like the budget's, the
+    // chosen one in cobalt; then "Your budget" over the budget's card.
+    let chosen = sided ? (opts.side || "") : "";
+    if (sided) {
+      panel.classList.add("sided");
+      const row = el("div", "wsides"); row.setAttribute("role", "radiogroup");
+      const paintSides = () => row.querySelectorAll("button").forEach((b) => {
+        const on = b.dataset.side === chosen;
+        b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false");
+      });
+      for (const [value, word] of opts.sides) {
+        const b = el("button", null, word); b.type = "button"; b.dataset.side = value; b.setAttribute("role", "radio");
+        b.addEventListener("click", () => { chosen = value; paintSides(); });
+        row.appendChild(b);
+      }
+      paintSides();
+      panel.appendChild(row);
+      panel.appendChild(el("span", "blab", W.yourBudget));
+    }
     const max = opts.max > 0 ? opts.max : Math.max(1, Math.ceil(Math.max(0, ...amounts.map((v) => v || 0))));
     const andAbove = () => !!opts.openTop && hi >= max;
     let lo = budget ? Math.max(0, Math.min(budget[0], max)) : 0;
@@ -1707,11 +1731,12 @@ function budgetSheet(amounts, budget, onApply, opts = {}) {
     draw(false);
     const foot = el("div", "bfoot");
     const reset = el("button", "glass", W.reset); reset.type = "button";
-    reset.addEventListener("click", () => { onApply(null); closeSheet(); });
+    reset.addEventListener("click", () => { if (sided) opts.onFilter(null, ""); else onApply(null); closeSheet(); });
     const apply = el("button", "prominent", W.apply); apply.type = "button";
     apply.addEventListener("click", () => {
       const l = Math.round(lo), h = andAbove() ? Infinity : Math.round(hi);
-      onApply((l <= 0 && h >= max) ? null : [l, h]);
+      const range = (l <= 0 && h >= max) ? null : [l, h];
+      if (sided) opts.onFilter(range, chosen); else onApply(range);
       closeSheet();
     });
     foot.appendChild(reset); foot.appendChild(apply); panel.appendChild(foot);
