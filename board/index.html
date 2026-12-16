@@ -394,6 +394,11 @@ function shopLink(a, u, meta) {
 }
 const HANDLE = new URLSearchParams(location.search).get("handle")
             || location.pathname.match(/@([\w-]+)/)?.[1];
+// The owner signed in to Wantd in this browser (set by loadWishlist): she
+// never reserves, chips in on, nor reads anything about her own gifts
+// (Agathe, 16/12/2026: "ni l'option de réserver, ni voir si quelqu'un a
+// réservé").
+let OWNER_HERE = false;
 
 // Reserving writes to someone's wishlist, and the key that allows writes
 // cannot live in a public page — so reserving belongs to the app. The web
@@ -525,7 +530,7 @@ function startPage(profile, items, lists) {
 
   // "Let them choose" (SED-611): a giver who cannot decide promises an
   // amount on the whole list; she picks in the app; he keeps a link.
-  if (RESERVE_API && profile.handle) buildPledgeEntry(profile);
+  if (RESERVE_API && profile.handle && !OWNER_HERE) buildPledgeEntry(profile);
 
   // A list passed around on its own (?list=<uuid>, SED-984) is the whole
   // page: its name where the tabs would be, no way to the other lists.
@@ -666,7 +671,7 @@ function renderGrid() {
     }
     // "Reserved by you" for the browser that reserved it (its token),
     // "Reserved" for every other visitor (SED-1108).
-    if (it.recordName && localStorage.getItem("wantd.reserved." + it.recordName)) {
+    if (!OWNER_HERE && it.recordName && localStorage.getItem("wantd.reserved." + it.recordName)) {
       const r = document.createElement("div"); r.className = "kept";
       r.textContent = "Reserved by you"; cartel.append(r);
     } else if (it.reserved) {
@@ -714,8 +719,11 @@ function openPiece(it) {
 
   const links = document.createElement("div"); links.className = "quiet-links";
   if (RESERVE_API && it.recordName) {
-    buildReserveFlow(links, it);
-    buildPotFlow(links, it);
+    // Her own gift: nothing to reserve, no pot to read (OWNER_HERE).
+    if (!OWNER_HERE) {
+      buildReserveFlow(links, it);
+      buildPotFlow(links, it);
+    }
   } else {
     const rs = document.createElement("a");
     rs.href = APP_DOOR; if (LAUNCHED) { rs.target = "_blank"; rs.rel = "noopener"; }
@@ -1475,6 +1483,7 @@ async function loadWishlist(handle) {
   // here: for her, no reservation ever shows (SED-1108).
   let ownerHere = false;
   try { ownerHere = (localStorage.getItem("wantd.me.handle") || "").toLowerCase() === profile.handle.toLowerCase(); } catch (e) {}
+  OWNER_HERE = ownerHere;
 
   // Which of her lists are private. A private list is where people put the
   // things they are a little ashamed of wanting, and nobody is ever meant to
