@@ -185,6 +185,11 @@ const Bridge = {
   unfollow: (owner) => api("DELETE", `/v1/follows/${owner}`),
   isFollowing: async (owner) => (await api("GET", `/v1/follows/${owner}`)).following === true,
   friends: () => api("GET", "/v1/me/friends"),
+  /// Her two lists, newest first (SED-1098); `after` the followers that come next, `q` those a name finds.
+  async followLists({ after, q } = {}) {
+    const r = await api("GET", "/v1/me/follow-lists" + (q ? "?q=" + encodeURIComponent(q) : after ? "?after=" + encodeURIComponent(after) : ""));
+    return { followers: (r.followers || []).map(profileOf), next: r.next || null, following: (r.following || []).map(profileOf), followBack: r.followBack || [] };
+  },
   profiles: async (ids) => ((await api("GET", "/v1/profiles?ownerIDs=" + ids.join(","))).profiles || []).map(profileOf),
   profile: async (handle) => { const r = await api("GET", `/v1/profiles/${encodeURIComponent(handle)}`); return { profile: profileOf(r.profile), lists: (r.lists || []).map(listOf), items: (r.items || []).map(itemOf) }; },
   item: async (id) => itemOf((await api("GET", `/v1/items/${id}`)).item),

@@ -517,7 +517,9 @@ function paint() {
   $("wName").textContent = p.n || "";
   $("wFounder").hidden = me.id !== FOUNDER;
   const count = me.items.filter((it) => !isHad(it)).length;
-  $("wFacts").textContent = p.h ? `@${p.h} · ${W.followersN(p.fr || 0)}` : "";
+  // Her followers, one tap away (SED-1098): underlined as every way in.
+  const facts = $("wFacts"); facts.textContent = p.h ? `@${p.h} · ` : "";
+  if (p.h) { const b = el("button", null, W.followersN(p.fr || 0)); b.type = "button"; b.addEventListener("click", () => go({ tab: "followers" })); facts.appendChild(b); }
   // The list tabs.
   const tabs = $("wTabs"); tabs.innerHTML = "";
   const tab = (title, active, opts) => {
