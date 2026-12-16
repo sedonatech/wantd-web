@@ -8,7 +8,7 @@
 // The words, as the app says them (Localizable.xcstrings).
 const W = words("W", {
   founder: "Founder",
-  share: "Share", copied: "Link copied", shareText: "Here is my WANTD wishlist", shareTitle: (n) => `${n}'s WANTD`,
+  share: "Share", shareLink: "Share link", shareCarousel: "Share as carousel", copied: "Link copied", shareText: "Here is my WANTD wishlist", shareTitle: (n) => `${n}'s WANTD`,
   friendsLink: (n) => `Only your friends see ${n} from this link.`,
   wantsN: (n) => `${n.toLocaleString(LOCALE)} ${n === 1 ? "want" : "wants"}`, followersN: (n) => `${n.toLocaleString(LOCALE)} ${n === 1 ? "follower" : "followers"}`,
   all: "All", edit: "Edit", granted: "Granted", sort: "Sort", filter: "Filter", view: "View", on: "On",
@@ -683,6 +683,37 @@ function wireReorder(host) {
     c.addEventListener("touchcancel", end);
   }
 }
+/// The pieces a carousel is made from (SharePreviewSheet.carouselItems,
+/// SED-786): the list she has open, whoever it is shown to (she picks each
+/// piece, and only pictures leave), or all that her page shows. What she
+/// already has is no longer wanted. In her own order, her stars first.
+function carouselItems() {
+  const open = me.listID && me.lists.find((x) => x.id === me.listID && !x.isMain);
+  const seen = new Set(me.lists.filter((x) => !x.isPrivate).map((x) => x.id));
+  return me.items
+    .filter((it) => !isHad(it) && hasPhoto(it) && (open ? (it.l || []).includes(open.id) : DEMO || (it.l || []).some((id) => seen.has(id))))
+    .sort((a, b) => (b.mw ? 1 : 0) - (a.mw ? 1 : 0) || a.si - b.si || b.at - a.at);
+}
+/// Share: her link, or her pieces as pictures for TikTok and Instagram.
+function askShare() {
+  if (!(me.profile && me.profile.h)) return;
+  if (!carouselItems().length) { shareMine(); return; }
+  openSheet((panel) => {
+    panel.classList.add("ask");
+    const box = el("div", "wask");
+    box.appendChild(quietLine(W.shareLink, () => { closeSheet(); shareMine(); }));
+    box.appendChild(quietLine(W.shareCarousel, openCarousel));
+    panel.appendChild(box);
+  });
+}
+/// Read the first time she asks for it.
+function openCarousel() {
+  const show = () => openSheet((panel) => window.WantdCarousel.build(panel, carouselItems(), me.profile.h.toLowerCase(), { el, W, bar }));
+  if (window.WantdCarousel) { show(); return; }
+  const s = document.createElement("script");
+  s.src = "/feed/carousel.js?v=1"; s.onload = show; s.onerror = () => { s.remove(); closeSheet(); };
+  document.head.appendChild(s);
+}
 /// Her wishlist, passed on as the app does (SharePreviewSheet): the link of
 /// her page, or of the list on screen when it is not the main one and not
 /// "Only me". A "Friends only" list travels on its own link too (SED-985):
@@ -770,7 +801,7 @@ function openSheet(build) {
   closeSheet(true);
   const root = $("wSheet"), panel = $("wSheetPanel");
   panel.innerHTML = '<div class="grab"></div>';
-  panel.classList.remove("budget", "sided", "chat", "better"); root.classList.remove("budget");
+  panel.classList.remove("budget", "sided", "chat", "better", "ask", "carousel"); root.classList.remove("budget");
   panel.style.bottom = ""; chat.paint = null;
   build(panel);
   root.classList.add("on");
@@ -1612,7 +1643,7 @@ function wireControls() {
   $("wFounder").textContent = W.founder;
   $("wMenu").addEventListener("click", () => { const m = $("wMenuBox"); m.hidden = !m.hidden; });
   $("wShare").setAttribute("aria-label", W.share);
-  $("wShare").addEventListener("click", shareMine);
+  $("wShare").addEventListener("click", askShare);
   $("wWriteUsText").textContent = W.writeToUs; $("wWriteUs").addEventListener("click", openWriteToUs);
   $("wEditProfile").textContent = W.editProfile; $("wEditProfile").addEventListener("click", () => openProfileSheet(false));
   $("wPrivacy").textContent = W.privacy; $("wPrivacy").addEventListener("click", () => openLegal("privacy"));
