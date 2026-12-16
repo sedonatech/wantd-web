@@ -664,11 +664,14 @@ function renderGrid() {
       const k = document.createElement("div"); k.className = "kept";
       k.textContent = "Kept with " + it.keptWith; cartel.append(k);
     }
-    // Only the browser that reserved it knows: the token never leaves
-    // localStorage, so the owner and everyone else keep seeing nothing.
+    // "Reserved by you" for the browser that reserved it (its token),
+    // "Reserved" for every other visitor (SED-1108).
     if (it.recordName && localStorage.getItem("wantd.reserved." + it.recordName)) {
       const r = document.createElement("div"); r.className = "kept";
       r.textContent = "Reserved by you"; cartel.append(r);
+    } else if (it.reserved) {
+      const r = document.createElement("div"); r.className = "kept";
+      r.textContent = "Reserved"; cartel.append(r);
     }
     card.append(ph, cartel);
     card.addEventListener("click", () => openPiece(it));
@@ -748,9 +751,8 @@ function openPiece(it) {
 }
 
 // Reserving from the web, with just a first name (SED-609). The board
-// itself never shows who reserved what — the owner reads her own link, and
-// the surprise is the product. The truth only answers the person ABOUT to
-// reserve: "someone already took this one."
+// shows THAT a gift is reserved to every visitor, never who reserved it,
+// and never to the owner signed in here (SED-1108, 16/12/2026).
 //
 // The undo works two ways: the token localStorage kept, or — because
 // WhatsApp's little in-app browser forgets localStorage — the same first
@@ -827,8 +829,16 @@ function buildReserveFlow(container, it) {
         a.textContent = "One moment\u2026";
         const r = await webAPI("/unreserve", { itemID: it.recordName, token: mine });
         localStorage.removeItem(key);
+        if (r.ok) it.reserved = false;
         box.replaceChildren(quietNote(r.ok ? "Reservation removed." : "This reservation was not yours to undo."));
       }));
+      return;
+    }
+    // Someone else holds it: say so before anyone thinks of buying it, and
+    // keep the way back for whoever reserved it in another browser.
+    if (it.reserved) {
+      box.append(quietNote("Someone already reserved this one."),
+        quietLink("It was me \u2014 undo my reservation", () => undoByName(), true));
       return;
     }
     box.append(quietLink("Reserve this gift", () => nameForm()));
@@ -860,6 +870,7 @@ function buildReserveFlow(container, it) {
           noteLink(r.token),
           undoLink());
       } else if (r.error === "taken") {
+        it.reserved = true;
         box.replaceChildren(quietNote("Someone already reserved this one."),
           quietLink("It was me \u2014 undo my reservation", () => undoByName(), true));
       } else {
@@ -905,6 +916,7 @@ function buildReserveFlow(container, it) {
       a.textContent = "One moment\u2026";
       const r = await webAPI("/unreserve", { itemID: it.recordName, token: localStorage.getItem(key) || "" });
       localStorage.removeItem(key);
+      if (r.ok) it.reserved = false;
       box.replaceChildren(quietNote(r.ok ? "Reservation removed." : "That did not go through. Try again in a moment."));
     }, true);
   }
@@ -927,6 +939,7 @@ function buildReserveFlow(container, it) {
       const r = await webAPI("/unreserve", { itemID: it.recordName, name: n });
       if (r.ok) {
         localStorage.removeItem(key);
+        it.reserved = false;
         box.replaceChildren(quietNote("Reservation removed."));
       } else if (r.error === "notyours") {
         box.replaceChildren(quietNote("That name does not match this reservation."));
@@ -1457,6 +1470,11 @@ async function loadWishlist(handle) {
     handle: pf.handle?.value || handle,
     avatar: pf.avatarAsset?.value?.downloadURL?.replace("${f}", "avatar") || null
   };
+  // The owner signed in to Wantd in this browser. She is sent to her own
+  // Wishlist before this page (at.js), but a list's own link still lands
+  // here: for her, no reservation ever shows (SED-1108).
+  let ownerHere = false;
+  try { ownerHere = (localStorage.getItem("wantd.me.handle") || "").toLowerCase() === profile.handle.toLowerCase(); } catch (e) {}
 
   // Which of her lists are private. A private list is where people put the
   // things they are a little ashamed of wanting, and nobody is ever meant to
@@ -1602,9 +1620,11 @@ async function loadWishlist(handle) {
         img,
         url: f.urlString?.value || "",
         listIDs: (f.listIDs?.value || []).filter(id => !privateLists.has(id)),
-        // The board never reveals a reservation. The owner opens her own
-        // link too, and reading "Reserved" on her own gift is exactly the
-        // surprise we promise to keep (2026-08-24).
+        // Reserved by someone: every visitor sees it, so nobody buys the
+        // same gift twice (Agathe, 16/12/2026, after Catherine's mother
+        // could not tell). Never for the owner signed in here (ownerHere);
+        // the app and the signed-in site keep it from her everywhere else.
+        reserved: !ownerHere && (f.status?.value || "") === "reserved",
         // She marked it as already hers: it leaves the public board exactly
         // as it leaves her wishlist in the app (2026-08-28). Only
         // "purchased" is dropped, never "reserved": a reservation is a
