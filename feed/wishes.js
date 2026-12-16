@@ -799,11 +799,36 @@ function peopleIcon() { const s = document.createElementNS("http://www.w3.org/20
 // Sheets: one quiet panel, centred on the Mac, from the foot on a phone.
 // ---------------------------------------------------------------------------
 let sheetOpen = null;
+// The sheet as a step of the browser's history (SED-1100): the phone's Back,
+// the browser's Back or a swipe from the edge close it, as in the best web
+// apps, and never leave the page. Closed another way, it takes its step back.
+let sheetEntry = false, sheetBackPending = false, sheetLater = [], sheetFrom = null;
+function sheetPush() {
+  if (sheetEntry) return;
+  history.pushState(Object.assign({}, history.state || {}, { sheet: 1 }), "", location.href);
+  sheetEntry = true;
+}
+function sheetUnpush() {
+  if (!sheetEntry) return;
+  sheetEntry = false; sheetBackPending = true;
+  history.back();
+}
+/// The page's popstate asks first: true when the event was the sheet's own.
+function sheetPop() {
+  if (sheetBackPending) { sheetBackPending = false; const later = sheetLater.splice(0); later.forEach((f) => f()); return true; }
+  if (sheetEntry) { sheetEntry = false; closeSheet(false, true); return true; }
+  return false;
+}
+/// A step the page wants to take while the sheet's own is still going back.
+function sheetSettling(fn) { if (!sheetBackPending) return false; sheetLater.push(fn); return true; }
 /// Every sheet carries the thin cross top right, the way out of every screen
 /// in the apps (SED-1100, Agathe 16 Dec 2026); a sheet that names its own
 /// Cancel or Not now opens with { close: false }. Escape and the scrim close too.
 function openSheet(build, { close = true } = {}) {
-  closeSheet(true);
+  // A sheet that follows another keeps its step and its way back.
+  const following = sheetOpen;
+  if (!following) sheetFrom = document.activeElement;
+  closeSheet(true, following);
   const root = $("wSheet"), panel = $("wSheetPanel");
   panel.innerHTML = '<div class="grab"></div>';
   panel.classList.remove("budget", "sided", "chat", "better", "ask", "carousel"); root.classList.remove("budget");
@@ -816,22 +841,41 @@ function openSheet(build, { close = true } = {}) {
     panel.appendChild(x);
   }
   root.classList.add("on");
-  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("in")));
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (sheetOpen) root.classList.add("in"); }));
   holdPage(true);
   sheetOpen = true;
+  sheetPush();
   const first = panel.querySelector("input, textarea, button");
   if (first && !REGULAR.matches) {} else if (first) first.focus({ preventScroll: true });
 }
-function closeSheet(now) {
+function closeSheet(now, keepStep) {
   const root = $("wSheet");
   if (!sheetOpen) { if (now) root.classList.remove("on", "in"); return; }
   sheetOpen = false;
   root.classList.remove("in");
   holdPage(false);
   setTimeout(() => { if (!sheetOpen) root.classList.remove("on"); }, now ? 0 : 320);
+  if (keepStep) return;
+  sheetUnpush();
+  // The focus goes back where she was, as a keyboard expects.
+  const from = sheetFrom; sheetFrom = null;
+  if (from && from.isConnected && from.focus) from.focus({ preventScroll: true });
 }
 $("wSheetScrim").addEventListener("click", () => closeSheet());
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetOpen) closeSheet(); });
+swipeToClose($("wSheetPanel"), () => closeSheet());
+document.addEventListener("keydown", (e) => {
+  if (!sheetOpen) return;
+  if (e.key === "Escape") { closeSheet(); return; }
+  // Tab stays inside the sheet while it is open.
+  if (e.key !== "Tab") return;
+  const panel = $("wSheetPanel");
+  const all = [...panel.querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.offsetParent !== null);
+  if (!all.length) return;
+  const first = all[0], last = all[all.length - 1];
+  if (!panel.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 
 function capsuleField(iconSVG, input) {
   const wrap = el("label", "wcap");
@@ -3230,6 +3274,7 @@ function askRating(it, first, done) {
 }
 
 window.Wishes = {
+  sheetPop, sheetSettling, sheetIsOpen: () => !!sheetOpen,
   ratingRow,
   /// The feed's word changed: her profile keeps it (SED-1029).
   keepMadeFor: (raw) => { if (me.loaded && !DEMO && !me.newcomer) writeProfileSide(SIDE_WORDS[raw === "w" || raw === "m" ? raw : ""]); },

@@ -2726,6 +2726,47 @@ let pieceOpen = null, pieceTimer = null, lastFocus = null;
 // card opens is recorded with the page already pinned (scroll 0), and Back
 // would restore that; the page restores its own place.
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+/// The phone's own way out of a sheet (SED-1100, Agathe 16 Dec 2026: "comme
+/// la meilleure des web apps, très instinctif"): pulled down from its top, the
+/// sheet follows the finger and goes past a quarter of its height, or on a
+/// flick; short of that it settles back. A field, the budget's slider or a
+/// sheet scrolled into its content keep the finger for themselves.
+function swipeToClose(panel, close) {
+  let y0 = null, dy = 0, t0 = 0, dragging = false;
+  panel.addEventListener("touchstart", (e) => {
+    y0 = null;
+    if (REGULAR.matches || e.touches.length !== 1 || panel.scrollTop > 0) return;
+    if (e.target.closest("input, textarea, select, [contenteditable], .wslider")) return;
+    y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); dragging = false;
+  }, { passive: true });
+  panel.addEventListener("touchmove", (e) => {
+    if (y0 == null) return;
+    const d = e.touches[0].clientY - y0;
+    if (!dragging) {
+      if (d < -2 || panel.scrollTop > 0) { y0 = null; return; }
+      if (d < 8) return;
+      dragging = true; panel.style.transition = "none";
+    }
+    e.preventDefault();
+    dy = Math.max(0, d - 8);
+    panel.style.transform = "translate(0, " + dy + "px)";
+  }, { passive: false });
+  const end = () => {
+    if (y0 == null) return;
+    y0 = null;
+    if (!dragging) return;
+    dragging = false;
+    panel.style.transition = "";
+    const flick = dy > 30 && dy / Math.max(1, Date.now() - t0) > 0.5;
+    if (dy > panel.offsetHeight * 0.25 || flick) {
+      // It leaves from where the finger let it go, fading, then forgets the pull.
+      close();
+      setTimeout(() => { panel.style.transform = ""; }, 420);
+    } else panel.style.transform = "";
+  };
+  panel.addEventListener("touchend", end);
+  panel.addEventListener("touchcancel", end);
+}
 let holds = 0, heldAt = 0;
 function holdPage(on) {
   if (on) {
@@ -2824,6 +2865,7 @@ new IntersectionObserver((entries) => {
 }, { root: document.getElementById("cartel"), rootMargin: "1200px 0px" }).observe(document.getElementById("likeMore"));
 
 function openPiece(it, fromHistory, fromLink) {
+  if (!fromHistory && window.Wishes && window.Wishes.sheetSettling && window.Wishes.sheetSettling(() => openPiece(it, fromHistory, fromLink))) return;
   const pieceWasOpen = !!pieceOpen;
   // A piece of More like this opens over the one she was reading: that one
   // keeps its wall and its place for Back (the app's sheet over the sheet).
@@ -2930,6 +2972,7 @@ function openPiece(it, fromHistory, fromLink) {
 }
 function closePiece(fromHistory) {
   if (!pieceOpen) return;
+  if (!fromHistory && window.Wishes && window.Wishes.sheetSettling && window.Wishes.sheetSettling(() => closePiece())) return;
   pieceOpen = null;
   pieceEl.classList.add("out"); pieceEl.classList.remove("in");
   holdPage(false);
@@ -2946,7 +2989,9 @@ let closingByBack = false;
 let pieceDepth = 0;
 document.getElementById("pieceScrim").addEventListener("click", () => closePiece());
 document.getElementById("pieceClose").addEventListener("click", () => closePiece());
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pieceOpen) closePiece(); });
+swipeToClose(document.getElementById("cartel"), () => closePiece());
+// Escape closes what is on top: a sheet over the card closes alone.
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pieceOpen && !(window.Wishes && window.Wishes.sheetIsOpen && window.Wishes.sheetIsOpen())) closePiece(); });
 
 // ---------------------------------------------------------------------------
 // Where she is: /feed/, ?store=zara.com, ?p=<id>. The browser's own back.
@@ -3053,6 +3098,8 @@ function glide(L1, R1) {
 window.addEventListener("resize", () => seatGlass(false));
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => seatGlass(false));
 function go(dest) {
+  // A sheet just closed gives its step back first; the new one follows it.
+  if (window.Wishes && window.Wishes.sheetSettling && window.Wishes.sheetSettling(() => go(dest))) return;
   // From the app's own address, whatever the bar shows now (/@handle).
   const u = new URL(withLocalFlags("/feed/"), location.href);
   if (dest.store) u.searchParams.set("store", dest.store);
@@ -3095,6 +3142,8 @@ document.getElementById("tabFeed").addEventListener("click", () => { if (want.ta
 document.getElementById("tabWishes").addEventListener("click", () => { if (want.tab !== "wishes") go({ tab: "wishes" }); else toTop(); });
 document.getElementById("tabFriends").addEventListener("click", () => { if (want.tab !== "friends" || want.u) go({ tab: "friends" }); else toTop(); });
 window.addEventListener("popstate", (e) => {
+  // An open sheet is a step of its own: Back closes it, nothing under it moves.
+  if (window.Wishes && window.Wishes.sheetPop && window.Wishes.sheetPop()) return;
   if (closingByBack) { closingByBack = false; return; }
   frameToken++;
   const u = new URL(location.href);
