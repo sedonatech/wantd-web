@@ -185,6 +185,12 @@ const Bridge = {
   unfollow: (owner) => api("DELETE", `/v1/follows/${owner}`),
   isFollowing: async (owner) => (await api("GET", `/v1/follows/${owner}`)).following === true,
   friends: () => api("GET", "/v1/me/friends"),
+  /// What happened around her (SED-1099): follows and rewants, newest first; `peek` the newest moment alone.
+  activity: async ({ peek, follows, rewants } = {}) => {
+    const q = new URLSearchParams(); if (peek) q.set("peek", "1"); if (follows) q.set("follows", follows); if (rewants) q.set("rewants", rewants);
+    const r = await api("GET", "/v1/me/activity" + (q.toString() ? "?" + q : ""));
+    return peek ? { newest: r.newest || 0 } : { follows: r.follows || [], rewants: r.rewants || [], nextFollows: r.nextFollows || null, nextRewants: r.nextRewants || null, people: (r.people || []).map(profileOf), iFollow: r.iFollow || null };
+  },
   /// Her two lists, newest first (SED-1098); `after` the followers that come next, `q` those a name finds.
   async followLists({ after, q } = {}) {
     const r = await api("GET", "/v1/me/follow-lists" + (q ? "?q=" + encodeURIComponent(q) : after ? "?after=" + encodeURIComponent(after) : ""));

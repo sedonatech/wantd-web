@@ -334,6 +334,8 @@ async function load() {
   }
   me.loading = false;
   paint();
+  // Activity names her pieces and shows their photos (SED-1099).
+  if (window.Friends && window.Friends.piecesKnown) window.Friends.piecesKnown();
   if (window.riverRefresh) window.riverRefresh();
   // Someone new is walked in first; so is one who left the entrance half way
   // (the app's hasOnboarded), once her profile could be read again.

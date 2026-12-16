@@ -42,7 +42,7 @@
   var asked = /[?&]lang=([A-Za-z-]+)/.exec(location.search);
   if (asked && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && (asked[1] === "en" || known.indexOf(asked[1]) >= 0)) pick = asked[1];
   window.WANTD_LANG = pick;
-  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=20"><\/script>');
+  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=21"><\/script>');
 })();
 </script>
 <script src="/feed/ck.js?v=1"></script>
@@ -934,7 +934,29 @@
   .wavatar.inline { flex: none; }
   /* Her two lists (SED-1098), as the app's FollowersView: two words, a line a person. */
   #wFacts button { font: inherit; font-weight: 300; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; padding: 12px 0; margin: -12px 0; }
-  #follows { max-width: 640px; margin: 0 auto; padding: 4px 6px 40px; }
+  #follows, #activity { max-width: 640px; margin: 0 auto; padding: 4px 6px 40px; }
+  /* Activity (SED-1099), as the app's: the bell, its dot, a line a piece of news. */
+  #bell { position: relative; }
+  #bell[hidden] { display: none; }
+  #bellDot { position: absolute; top: 50%; left: 50%; width: 8px; height: 8px; margin: -11px 0 0 3px; border-radius: 50%; background: var(--cobalt); box-shadow: 0 0 0 1.5px var(--ivory); }
+  #bellDot[hidden] { display: none; }
+  #activity h2 { font-size: 26px; font-weight: 300; letter-spacing: -0.6px; color: var(--ink); line-height: 44px; margin: 2px 0 0; }
+  [dir="rtl"] #activity h2, [dir="rtl"] .flwords span { letter-spacing: 0; }
+  #activity h3 { font-size: 14px; font-weight: 500; color: var(--ink); margin: 30px 0 6px; }
+  #activity h3:first-child { margin-top: 16px; }
+  .acrow { position: relative; display: flex; align-items: center; gap: 14px; padding: 9px 0; }
+  .acrow.new::before { content: ""; position: absolute; inset-inline-start: -13px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--cobalt); }
+  .acrow .open { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; text-align: start; }
+  .acrow .open:active, .acrow .shot:active { opacity: 0.6; }
+  .acface { position: relative; flex: none; width: 46px; height: 46px; }
+  .acface .wavatar { position: absolute; }
+  .acface.two .wavatar:first-child { top: 0; inset-inline-end: 0; }
+  .acface.two .wavatar:last-child { bottom: 0; inset-inline-start: 0; box-shadow: 0 0 0 2px var(--ivory); }
+  .acsay { font-size: 15px; font-weight: 300; line-height: 1.35; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+  .acsay b { font-weight: 500; }
+  .acsay time { font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+  .acrow .shot { flex: none; width: 46px; height: 58px; border-radius: 10px; overflow: hidden; background: var(--ivory-deep); }
+  .acrow .shot img { width: 100%; height: 100%; object-fit: cover; }
   .flbar { display: flex; justify-content: space-between; }
   .flicon { width: 44px; height: 44px; display: inline-flex; align-items: center; color: var(--ink); }
   #flSearch { justify-content: flex-end; }
@@ -959,9 +981,9 @@
   .flrow .who { min-width: 0; }
   .flrow .n { font-size: 16px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .flrow .h { font-size: 13px; font-weight: 300; color: var(--ink-soft); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .flrow .stand { flex: none; min-height: 44px; display: inline-flex; align-items: center; font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
-  .flrow .stand b { font-weight: 500; line-height: 32px; padding: 0 14px; border-radius: 999px; background: var(--ink); color: var(--ivory); }
-  .flrow button:active, .flwords button:active { opacity: 0.6; }
+  .flrow .stand, .acrow .stand { flex: none; min-height: 44px; display: inline-flex; align-items: center; font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+  .flrow .stand b, .acrow .stand b { font-weight: 500; line-height: 32px; padding: 0 14px; border-radius: 999px; background: var(--ink); color: var(--ivory); }
+  .flrow button:active, .acrow .stand:active, .flwords button:active { opacity: 0.6; }
   .flempty { padding-top: 24px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
   .flempty .t { font-size: 20px; font-weight: 300; letter-spacing: -0.3px; color: var(--ink); }
   .flempty .b { font-size: 15px; font-weight: 300; color: var(--ink-soft); line-height: 1.45; }
@@ -1020,6 +1042,7 @@
         <svg id="loupe" viewBox="0 0 16 16"><circle cx="6.8" cy="6.8" r="5.2"/><path d="M10.6 10.6 L15 15"/></svg>
         <svg id="xmark" viewBox="0 0 16 16" hidden><path d="M3 3 L13 13 M13 3 L3 13"/></svg>
       </button>
+      <button type="button" class="icon-btn" id="bell" hidden><svg viewBox="0 0 16 16"><path d="M1.9 12.2c1.4-1.5 1.7-3.1 1.7-5.4C3.6 3.7 5.4 1.7 8 1.7s4.4 2 4.4 5.1c0 2.3.3 3.9 1.7 5.4z"/><path d="M6.2 13.9c.5 1.5 3.1 1.5 3.6 0"/></svg><i id="bellDot" hidden></i></button>
     </div>
     <div class="search" id="search" hidden>
       <label class="field">
@@ -1085,6 +1108,15 @@
       <div id="wState" class="state" hidden></div>
       <div class="wall" id="wWall"></div>
     </div>
+  </section>
+
+  <!-- What happened around her (SED-1099) -->
+  <section id="activity" hidden>
+    <div class="flbar"><button type="button" class="flicon" id="acBack"><svg viewBox="0 0 16 16"><path d="M10 2.5 L4.5 8 L10 13.5"/></svg></button></div>
+    <h2 id="acTitle"></h2>
+    <div id="acList"></div>
+    <div id="acState" class="state" hidden></div>
+    <div id="acMore"></div>
   </section>
 
   <!-- Who follows her, who she follows (SED-1098) -->
@@ -2979,7 +3011,7 @@ window.prettify = prettify;
 let arriving = null;
 function show(section, animate) {
   const next = document.getElementById(section);
-  for (const id of ["river", "store", "wishes", "friends", "follows"]) document.getElementById(id).hidden = id !== section;
+  for (const id of ["river", "store", "wishes", "friends", "follows", "activity"]) document.getElementById(id).hidden = id !== section;
   markTab(section === "wishes" || section === "follows" ? "tabWishes" : section === "friends" ? "tabFriends" : "tabFeed");
   window.scrollTo(0, 0);
   if (arriving) { arriving.cancel(); arriving = null; }
@@ -3079,6 +3111,7 @@ function render(st, animate) {
   want = st;
   if (pieceOpen) closePiece(true);
   if (st.tab === "wishes") { show("wishes", animate); if (window.Wishes) window.Wishes.enter(st.list || ""); }
+  else if (st.tab === "activity") { show("activity", animate); if (window.Friends) window.Friends.enterActivity(); }
   else if (st.tab === "followers") { show("follows", animate); if (window.Friends) window.Friends.enterFollows(); }
   else if (st.tab === "friends") { show("friends", animate); if (window.Wishes) window.Wishes.wake(); if (window.Friends) window.Friends.enter(st.u || "", st.list || ""); }
   else if (st.store) { show("store", animate); openStore(st.store, st.name); }
@@ -3162,8 +3195,8 @@ REGULAR.addEventListener("change", () => {
   if (like.item) { likeWall.reset(); likeWall.add(like.items, { counts: countOf, quiet: true }); }
 });
 </script>
-<script src="/feed/account.js?v=12"></script>
-<script src="/feed/wishes.js?v=54"></script>
-<script src="/feed/friends.js?v=23"></script>
+<script src="/feed/account.js?v=13"></script>
+<script src="/feed/wishes.js?v=55"></script>
+<script src="/feed/friends.js?v=24"></script>
 </body>
 </html>

@@ -35,6 +35,8 @@ const F = words("F", {
   followersWord: "Followers", followBack: "Follow back", unfollowAsk: (n) => `Stop following ${n}?`, unfollow: "Unfollow",
   noFollowers: "No one follows you yet.", noFollowersBody: "Share your handle: whoever follows you will be here.", followersHint: "Shows who follows you and who you follow",
   youFollow: "Following", friendsWord: "Friends", followSomeone: "Follow someone and they'll wait for you here.", nameOrHandle: "A name or @handle", back: "Back", searchWord: "Search",
+  activity: "Activity", today: "Today", thisWeek: "This week", earlier: "Earlier", nothingNew: "Nothing new yet.", nothingNewBody: "New followers and anyone who wants one of your pieces will be here.", newWord: "New",
+  othersN: (n) => `${n} ${n === 1 ? "other" : "others"}`, followOne: (n) => `${n} follows you now.`, rewantOne: (n, p) => `${n} rewanted your ${p}.`, followMany: (n, o) => `${n} and ${o} follow you now.`, rewantMany: (n, o, p) => `${n} and ${o} rewanted your ${p}.`,
 });
 
 const FOUNDER = "_e4a756c55355bc6245fe776aede18bbb";
@@ -599,12 +601,17 @@ async function facesFor(people) {
 }
 /// One page of her followers from iCloud, and where the next one starts.
 async function followersPage(after) {
-  const res = after ? await db().performQuery(after, { resultsLimit: FOLLOW_PAGE }) : await db().performQuery({ recordType: "Follow", filterBy: [
-    { fieldName: "followedID", comparator: "EQUALS", fieldValue: { value: me().id } },
-    { fieldName: "status", comparator: "EQUALS", fieldValue: { value: "accepted" } }],
-    sortBy: [{ fieldName: "___createTime", ascending: false }] }, { resultsLimit: FOLLOW_PAGE, desiredKeys: ["followerID"] });
+  const page = await newestPage("Follow", herFollowers(), ["followerID"], FOLLOW_PAGE, after);
+  return { ids: page.records.map((r) => r.fields.followerID && r.fields.followerID.value).filter(Boolean), next: page.next };
+}
+/// One page of the records that name her, the newest first.
+const herFollowers = () => [["followedID", me().id], ["status", "accepted"]];
+async function newestPage(recordType, filters, desiredKeys, resultsLimit, after) {
+  const res = after ? await db().performQuery(after, { resultsLimit }) : await db().performQuery({ recordType,
+    filterBy: filters.map(([fieldName, value]) => ({ fieldName, comparator: "EQUALS", fieldValue: { value } })),
+    sortBy: [{ fieldName: "___createTime", ascending: false }] }, { resultsLimit, desiredKeys });
   if (res.hasErrors) throw new Error(res.errors[0].ckErrorCode);
-  return { ids: res.records.map((r) => r.fields.followerID && r.fields.followerID.value).filter(Boolean), next: res.moreComing ? res : null };
+  return { records: res.records, next: res.moreComing ? res : null };
 }
 async function loadFollows() {
   if (follows.loading) return;
@@ -711,12 +718,16 @@ function followRow(p) {
   open.addEventListener("click", () => go({ tab: "friends", u: p.h }));
   row.appendChild(open);
   const mine = follows.mine.has(p.o), hers = follows.side === 0 || follows.back.has(p.o) || follows.followers.some((x) => x.o === p.o);
+  row.appendChild(standOf(p, mine, hers));
+  return row;
+}
+/// Where the two stand, in a word, and the way to change it.
+function standOf(p, mine, hers) {
   const b = el("button", "stand"); b.type = "button";
   if (mine) b.textContent = hers ? F.friendsWord : F.youFollow; else b.appendChild(el("b", null, hers ? F.followBack : F.follow));
   // Stopping asks first: on a list a finger slips easily.
   b.addEventListener("click", () => { if (mine) K.alert(F.unfollowAsk(p.n || p.h), "", F.unfollow, () => setFollow(p, false)); else setFollow(p, true); });
-  row.appendChild(b);
-  return row;
+  return b;
 }
 /// At once on screen, put back if the cloud refuses. One she stops following
 /// keeps her line until the page is read again: one tap undoes.
@@ -725,9 +736,9 @@ function setFollow(p, on) {
   follows.busy.add(p.o);
   if (on) { follows.mine.add(p.o); if (!follows.following.some((x) => x.o === p.o)) follows.following.unshift(p); } else follows.mine.delete(p.o);
   if (follows.side === 0) follows.back.add(p.o);
-  paintFollows();
+  paintFollows(); paintActivity();
   writeFollow(p.o, on).catch((e) => { if (on) follows.mine.delete(p.o); else follows.mine.add(p.o); console.log("follow failed", e); })
-    .finally(() => { follows.busy.delete(p.o); paintFollows(); });
+    .finally(() => { follows.busy.delete(p.o); paintFollows(); paintActivity(); });
 }
 function noFollows() {
   const box = el("div", "flempty");
@@ -756,6 +767,192 @@ function wireFollows() {
   field.addEventListener("input", () => { follows.q = foldName(field.value.trim()).replace(/^@/, ""); findFollowers(); });
   new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) moreFollowers(); }, { rootMargin: "900px" }).observe($("flMore"));
 }
+
+// ---------------------------------------------------------------------------
+// What happened around her (SED-1099, the app's ActivityView): who follows her
+// now, who rewanted her pieces; Today, This week, Earlier. It NEVER says,
+// hints at or leaves out anything about a reservation, a promise or a shared
+// gift: two record types are read, Follow and Rewant, and neither knows.
+// ---------------------------------------------------------------------------
+const act = { me: "", follows: [], rewants: [], people: new Map(), nextF: null, nextR: null, days: [], loaded: false, loading: false, failed: false, more: false, at: 0, peekAt: 0, newSince: Infinity, hasNew: false };
+const WEEK_MS = 7 * 864e5;
+const onActivity = () => !$("activity").hidden;
+/// The first time, the last seven days count as news: what she never had a way to see.
+const seenKey = () => "wantd.activity.seen." + me().id;
+const seenAt = () => { try { const v = Number(localStorage.getItem(seenKey())); if (v) return v; } catch (e) {} return Date.now() - WEEK_MS; };
+function settleActivity(newest) {
+  if (onActivity()) { if (newest > seenAt()) { try { localStorage.setItem(seenKey(), String(newest)); } catch (e) {} } act.hasNew = false; }
+  else act.hasNew = newest > seenAt();
+  paintBell();
+}
+function paintBell() {
+  const b = $("bell"); b.hidden = !me().id;
+  b.setAttribute("aria-label", act.hasNew ? F.activity + ", " + F.newWord : F.activity);
+  $("bellDot").hidden = !act.hasNew;
+}
+const newestOf = () => Math.max(act.follows[0] ? act.follows[0].at : 0, act.rewants[0] ? act.rewants[0].at : 0);
+function ownActivity() {
+  if (act.me === me().id) return;
+  Object.assign(act, { me: me().id, follows: [], rewants: [], people: new Map(), nextF: null, nextR: null, days: [], loaded: false, failed: false, at: 0, peekAt: 0, newSince: Infinity, hasNew: false });
+}
+/// Is there anything new? Once a minute at most, two records read.
+async function peekActivity() {
+  if (!me().id) { paintBell(); return; }
+  ownActivity(); paintBell();
+  if (onActivity() || document.hidden || Date.now() - act.peekAt < 60000) return;
+  act.peekAt = Date.now();
+  try {
+    let newest;
+    if (K.DEMO) newest = Date.now() - 12 * 60000;
+    else if (viaBridge()) newest = (await Bridge().activity({ peek: true })).newest;
+    else {
+      const [a, b] = await Promise.all([newestPage("Follow", herFollowers(), ["followerID"], 1), newestPage("Rewant", [["originOwnerID", me().id]], ["userID"], 1)]);
+      newest = Math.max(0, ...a.records.concat(b.records).map(madeAt));
+    }
+    if (!onActivity()) settleActivity(Math.max(newest, newestOf()));
+  } catch (e) { console.log("activity peek failed", e); }
+}
+const madeAt = (r) => (r.created && r.created.timestamp) || 0;
+const valueOf = (r, k) => (r.fields[k] && r.fields[k].value) || "";
+async function activityPages(afterF, afterR) {
+  const first = !afterF && !afterR, none = { records: [], next: null };
+  if (viaBridge()) { const r = await Bridge().activity(first ? {} : { follows: afterF, rewants: afterR }); return r; }
+  const [f1, r1, mine] = await Promise.all([
+    first || afterF ? newestPage("Follow", herFollowers(), ["followerID"], first ? 60 : 200, afterF) : none,
+    first || afterR ? newestPage("Rewant", [["originOwnerID", me().id]], ["userID", "productURL", "itemName"], 100, afterR) : none,
+    first ? followedIDs() : null]);
+  const fs = f1.records.map((r) => ({ who: valueOf(r, "followerID"), at: madeAt(r) }));
+  const rs = r1.records.map((r) => ({ id: r.recordName, who: valueOf(r, "userID"), key: valueOf(r, "productURL"), name: valueOf(r, "itemName"), at: madeAt(r) }));
+  const names = await namesOf([...new Set(fs.concat(rs).map((x) => x.who))].filter((o) => o && !act.people.has(o)));
+  return { follows: fs, rewants: rs, nextFollows: f1.next, nextRewants: r1.next, people: [...names.values()], iFollow: mine };
+}
+async function demoActivity() {
+  const p = ((await getJSON("/people?q=lo&limit=9")).people || []), w = me().items.filter((it) => it.u && hasPhoto(it)).slice(0, 5), t = Date.now(), h = 36e5;
+  const r = (i, who, it, at) => ({ id: "d" + i, who: p[who].o, key: urlKey(it.u), name: it.n, at });
+  return { people: p, iFollow: [p[2].o], nextFollows: null, nextRewants: null, follows: [{ who: p[0].o, at: t - h / 5 }, { who: p[1].o, at: t - h / 2 }, { who: p[2].o, at: t - 60 * h }],
+    rewants: w.length < 4 ? [] : [r(1, 3, w[0], t - h / 3), r(2, 4, w[0], t - h / 2), r(3, 5, w[0], t - h / 2), r(4, 6, w[1], t - 50 * h), r(5, 7, w[2], t - 70 * h), r(6, 8, w[2], t - 71 * h), r(7, 3, w[3], t - 400 * h)] };
+}
+function takePeople(list) { for (const p of list || []) if (p && p.o) act.people.set(p.o, Object.assign({}, act.people.get(p.o), p)); }
+async function loadActivity() {
+  if (act.loading) return;
+  ownActivity();
+  const id = me().id; act.loading = true; act.failed = false; paintActivity();
+  try {
+    const r = K.DEMO ? await demoActivity() : await activityPages();
+    if (id !== me().id) return;
+    takePeople(r.people);
+    Object.assign(act, { follows: r.follows.filter((x) => x.who), rewants: r.rewants.filter((x) => x.who && x.key), nextF: r.nextFollows, nextR: r.nextRewants, loaded: true, at: Date.now() });
+    if (follows.me !== id) Object.assign(follows, { me: id, followers: [], following: [], mine: new Set(), back: new Set(), next: null, all: false, loaded: false });
+    if (r.iFollow) follows.mine = new Set(r.iFollow);
+    buildActivity(); settleActivity(newestOf());
+  } catch (e) { act.failed = true; console.log("activity failed", e); }
+  finally { act.loading = false; paintActivity(); }
+}
+/// Older than this, one of the two streams is not read yet: nothing is drawn out of order, nor counted short.
+const horizon = () => Math.max(act.nextF && act.follows.length ? act.follows[act.follows.length - 1].at : 0, act.nextR && act.rewants.length ? act.rewants[act.rewants.length - 1].at : 0);
+async function moreActivity() {
+  if (act.loading || act.more || !act.loaded || !(act.nextF || act.nextR)) return;
+  act.more = true;
+  const edge = horizon(), last = (l) => (l.length ? l[l.length - 1].at : 0), id = act.me;
+  const f1 = act.nextF && last(act.follows) >= edge ? act.nextF : null, r1 = act.nextR && last(act.rewants) >= edge ? act.nextR : null;
+  let ok = false;
+  try {
+    const r = await activityPages(f1, r1);
+    if (id !== act.me) return;
+    takePeople(r.people);
+    if (f1) { const here = new Set(act.follows.map((x) => x.who)); act.follows = act.follows.concat(r.follows.filter((x) => x.who && !here.has(x.who))); act.nextF = r.nextFollows; }
+    if (r1) { const here = new Set(act.rewants.map((x) => x.id)); act.rewants = act.rewants.concat(r.rewants.filter((x) => x.who && x.key && !here.has(x.id))); act.nextR = r.nextRewants; }
+    buildActivity(); ok = true;
+  } catch (e) { console.log("more activity failed", e); }
+  finally { act.more = false; paintActivity(); }
+  // The foot still on screen asks again: a short list never stops half way.
+  if (ok && onActivity() && $("acMore").getBoundingClientRect().top < innerHeight + 600) moreActivity();
+}
+/// A shop's title can run to twenty words: the sentence keeps its start.
+function shortName(n) {
+  n = String(n || "").trim(); if (n.length <= 42) return n;
+  const cut = n.slice(0, 40), i = cut.lastIndexOf(" ");
+  return (i > 0 ? cut.slice(0, i) : cut).replace(/[ ,\-|:]+$/, "") + "…";
+}
+function buildActivity() {
+  const now = Date.now(), midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+  const span = (at) => (at >= midnight.getTime() ? 0 : now - at < WEEK_MS ? 1 : 2), edge = horizon();
+  // One who left Wantd has no profile; one she blocked has no line.
+  const shown = (o) => (o === act.me || blocked.has(o) ? null : act.people.get(o) || null);
+  const days = [[], [], []], byDay = [[], [], []];
+  for (const x of act.follows) { const p = x.at >= edge && shown(x.who); if (p) byDay[span(x.at)].push({ p, at: x.at }); }
+  // Who follows her, a line each; past five in one span the later ones speak together.
+  byDay.forEach((all, d) => {
+    const alone = all.length > 5 ? 3 : all.length, rest = all.slice(alone);
+    for (const x of all.slice(0, alone)) days[d].push({ kind: "follow", who: [x.p], count: 1, at: x.at });
+    if (rest.length) days[d].push({ kind: "follow", who: rest.slice(0, 2).map((x) => x.p), count: rest.length, at: rest[0].at });
+  });
+  // Her rewants, one line a piece in each span.
+  const mine = new Map(); for (const it of me().items || []) if (it.u && it.o === act.me || it.u && !it.o) { const k = urlKey(it.u); if (!mine.has(k)) mine.set(k, it); }
+  const slots = new Map();
+  for (const x of act.rewants) {
+    const p = x.at >= edge && shown(x.who); if (!p) continue;
+    const d = span(x.at), k = d + "|" + x.key; if (!slots.has(k)) slots.set(k, { d, key: x.key, name: x.name, at: x.at, who: [] }); slots.get(k).who.push(p);
+  }
+  for (const s of slots.values()) { const it = mine.get(s.key) || null; days[s.d].push({ kind: "rewant", who: s.who.slice(0, 2), count: s.who.length, at: s.at, it, name: shortName((it && it.n) || s.name) }); }
+  act.days = days.map((l) => l.sort((a, b) => b.at - a.at));
+  const faceless = [...new Set(act.days.flat().flatMap((e) => e.who).filter((p) => !p._asked).map((p) => p.o))].slice(0, 80);
+  if (faceless.length && !viaBridge()) {
+    for (const o of faceless) act.people.get(o)._asked = true;
+    portraits(faceless).then((faces) => { let moved = false; for (const [o, a] of Object.entries(faces)) if (a.avatarURL || a.e) { Object.assign(act.people.get(o), a); moved = true; } if (moved) paintActivity(); }).catch(() => {});
+  }
+}
+/// "12 min", "3 hr" today; the day of the week this week; then the date.
+function moment(at, d) {
+  const min = Math.max(1, Math.floor((Date.now() - at) / 60000));
+  if (d === 0) return new Intl.NumberFormat(LOCALE, { style: "unit", unit: min < 60 ? "minute" : "hour", unitDisplay: "short" }).format(min < 60 ? min : Math.floor(min / 60));
+  return new Intl.DateTimeFormat(LOCALE, d === 1 ? { weekday: "short" } : { day: "numeric", month: "short" }).format(new Date(at));
+}
+/// The app's own sentence, names in medium, the moment at the end.
+function sentenceOf(e, d) {
+  const name = e.who[0].n || e.who[0].h, others = e.count > 1 ? F.othersN(e.count - 1) : "";
+  const text = (e.kind === "follow" ? (others ? F.followMany(name, others) : F.followOne(name)) : (others ? F.rewantMany(name, others, e.name) : F.rewantOne(name, e.name))).replace("….", "…");
+  const say = el("span", "acsay"), marks = [name, others].filter(Boolean).map((m) => [text.indexOf(m), m]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0]);
+  let at = 0;
+  for (const [i, m] of marks) { if (i < at) continue; say.append(text.slice(at, i), el("b", null, m)); at = i + m.length; }
+  say.append(text.slice(at));
+  const t = el("time", null, moment(e.at, d)); t.dateTime = new Date(e.at).toISOString(); say.append("\u2002", t);   // a space that stays on the line it ends
+  return say;
+}
+function activityRow(e, d) {
+  const row = el("div", "acrow" + (e.at > act.newSince ? " new" : ""));
+  const open = el("button", "open"); open.type = "button";
+  const face = el("span", "acface" + (e.who.length > 1 ? " two" : ""));
+  if (e.who.length > 1) face.append(avatar(e.who[1], 34), avatar(e.who[0], 34)); else face.append(avatar(e.who[0], 46));
+  open.append(face, sentenceOf(e, d));
+  // One member: her page. Several followers: the list. Several who want the same piece: the piece.
+  open.addEventListener("click", () => { if (e.count > 1 && e.kind === "follow") go({ tab: "followers" }); else if (e.count > 1 && e.it) openPiece(e.it); else go({ tab: "friends", u: e.who[0].h }); });
+  row.append(open);
+  if (e.kind === "follow" && e.count === 1) row.append(standOf(e.who[0], follows.mine.has(e.who[0].o), true));
+  else if (e.it && hasPhoto(e.it)) { const b = thumb(e.it, 46, 10); b.className = "shot"; b.style.width = b.style.height = ""; b.addEventListener("click", () => openPiece(e.it)); row.append(b); }
+  return row;
+}
+function paintActivity() {
+  if (!onActivity() || !me().id) return;
+  const list = $("acList"), state = $("acState"); list.innerHTML = ""; state.hidden = true;
+  const any = act.days.some((l) => l.length), foot = act.loaded && (act.nextF || act.nextR);
+  act.days.forEach((l, d) => { if (!l.length) return; list.append(el("h3", null, [F.today, F.thisWeek, F.earlier][d])); for (const e of l) list.append(activityRow(e, d)); });
+  if (act.failed) { state.hidden = false; state.textContent = F.checkConn; }
+  else if (!any && !foot) {
+    if (act.loaded) { const box = el("div", "flempty"); box.append(el("div", "t", F.nothingNew), el("div", "b", F.nothingNewBody)); list.append(box); }
+    else { state.hidden = false; state.innerHTML = '<div class="spin"></div>'; }
+  }
+  $("acMore").innerHTML = foot ? '<div class="state"><div class="spin"></div></div>' : "";
+}
+let activityWired = false;
+function wireActivity() {
+  if (activityWired) return; activityWired = true;
+  $("acTitle").textContent = F.activity; $("acBack").setAttribute("aria-label", F.back);
+  $("acBack").addEventListener("click", () => { if (history.length > 1) history.back(); else go({}); });
+  new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) moreActivity(); }, { rootMargin: "600px" }).observe($("acMore"));
+}
+$("bell").addEventListener("click", () => go({ tab: "activity" }));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) peekActivity(); });
 
 // ---------------------------------------------------------------------------
 // The promise: offer an amount, she picks the piece (SED-611, the worker's /pledge).
@@ -1137,6 +1334,19 @@ function wire() {
 // On the Feed too, from the first page (FeedView.swift:990): the member link.
 $("memberLink").textContent = F.lookingMember; $("memberLink").addEventListener("click", openMemberSearch);
 window.Friends = {
+  peekActivity,
+  /// Her own pieces just arrived: the news takes their names and photos.
+  piecesKnown() { if (K.DEMO && onActivity() && !act.loading) { loadActivity(); return; } if (act.loaded) { buildActivity(); paintActivity(); } },
+  /// What happened around her; signed out, her own page and its door.
+  enterActivity() {
+    window.Wishes.wake();
+    if (!me().id) { if (signedOutForSure()) go({ tab: "wishes" }); return; }
+    wireActivity(); ownActivity();
+    act.newSince = seenAt();
+    if (act.loaded) { buildActivity(); settleActivity(newestOf()); }
+    paintActivity();
+    if (!act.loaded || Date.now() - act.at > 60000) loadActivity();
+  },
   /// Her two lists; signed out, her own page and its door.
   enterFollows() {
     window.Wishes.wake();
@@ -1166,10 +1376,11 @@ window.Friends = {
   /// Whether her want mark is on this piece's product (her own copy of it).
   hasWanted(it) { const m = me(); return !!m.id && !!it.u && m.items.some((x) => x.u && urlKey(x.u) === urlKey(it.u)); },
   ownerName, ownerHandle,
-  onAuth() { if (!$("follows").hidden) window.Friends.enterFollows(); circle.loaded = false; circle.loading = false; circle.friends = []; circle.pending = []; if (!$("friends").hidden) window.Friends.enter(visit.handle, linkList && linkList.handle === bareHandle(visit.handle) ? linkList.id : ""); },
+  onAuth() { peekActivity(); if (onActivity()) window.Friends.enterActivity(); if (!$("follows").hidden) window.Friends.enterFollows(); circle.loaded = false; circle.loading = false; circle.friends = []; circle.pending = []; if (!$("friends").hidden) window.Friends.enter(visit.handle, linkList && linkList.handle === bareHandle(visit.handle) ? linkList.id : ""); },
   isBlocked: (owner) => blocked.has(owner),
 };
 // The page's own state first: the address may already read /@handle.
+if (onActivity()) window.Friends.enterActivity();
 if (!document.getElementById("follows").hidden) window.Friends.enterFollows();
 if (!document.getElementById("friends").hidden) { const st = history.state || {}, q = new URL(location.href).searchParams; window.Friends.enter(st.u || q.get("u") || "", st.list || q.get("list") || ""); }
 // The member is known from the first page, the Feed included: "Also want
