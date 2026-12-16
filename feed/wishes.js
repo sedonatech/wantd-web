@@ -669,7 +669,7 @@ function wireReorder(host) {
     const end = () => { clearTimeout(timer); if (ghost) { ghost.remove(); ghost = null; } c.classList.remove("dragging"); host.querySelectorAll(".dropat").forEach((x) => x.classList.remove("dropat")); lifted = false; };
     c.addEventListener("touchstart", (e) => {
       if (e.touches.length !== 1) return;
-      timer = setTimeout(() => { lifted = true; c.classList.add("dragging"); ghost = c.cloneNode(true); ghost.style.cssText = "position:fixed;pointer-events:none;width:" + c.offsetWidth + "px;opacity:0.9;z-index:70;left:0;top:0"; document.body.appendChild(ghost); }, 350);
+      timer = setTimeout(() => { lifted = true; c.classList.add("dragging"); ghost = c.cloneNode(true); ghost.style.cssText = "position:fixed;pointer-events:none;width:" + c.offsetWidth + "px;opacity:0.9;z-index:70;left:0;top:0"; document.body.appendChild(ghost); }, 350);   // layer-exempt: the card under her finger while she moves it, not a surface
     }, { passive: true });
     c.addEventListener("touchmove", (e) => {
       if (!lifted) { clearTimeout(timer); return; }
@@ -863,13 +863,11 @@ function closeSheet(now, keepStep) {
   const from = sheetFrom; sheetFrom = null;
   if (from && from.isConnected && from.focus) from.focus({ preventScroll: true });
 }
-$("wSheetScrim").addEventListener("click", () => closeSheet());
-swipeToClose($("wSheetPanel"), () => closeSheet());
+// Its scrim, a pull down on a phone, Escape: the page's layer().
+layer($("wSheet"), $("wSheetPanel"), { isOpen: () => !!sheetOpen, close: () => closeSheet(), scrim: true, swipe: true, escape: true });
 document.addEventListener("keydown", (e) => {
-  if (!sheetOpen) return;
-  if (e.key === "Escape") { closeSheet(); return; }
   // Tab stays inside the sheet while it is open.
-  if (e.key !== "Tab") return;
+  if (!sheetOpen || e.key !== "Tab") return;
   const panel = $("wSheetPanel");
   const all = [...panel.querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.offsetParent !== null);
   if (!all.length) return;
@@ -1532,6 +1530,8 @@ function alertBox(title, body, okLabel, onOk, { cancelLabel = null, onCancel = n
   cancel.onclick = onCancel ? act(onCancel) : close;
   ok.onclick = act(onOk);
 }
+// The alert closes by its own two buttons, nothing else (as the Mac's).
+layer($("wAlert"), $("wAlert").querySelector(".acard"), { isOpen: () => !$("wAlert").hidden });
 function confirmDelete(it) {
   alertBox(it.rf ? W.unwantAsk : W.deleteAsk, it.rf ? W.unwantBody : W.deleteBody, it.rf ? W.unwant : W.delete, async () => { await deletePiece(it); closePiece(); });
 }
@@ -2700,6 +2700,8 @@ function cardBar(title, onClick) {
 }
 const cardSpace = (small) => el("div", "espace" + (small ? " small" : ""));
 
+// The entrance closes by its own steps (or Sign out), nothing else.
+layer($("wEnter"), $("wEnter"), { isOpen: () => !$("wEnter").hidden });
 function openEntrance(preview) {
   if (entry.open) return;
   Object.assign(entry, { open: true, preview: !!preview, name: (!preview && me.profile && me.profile.n) || "", hasBirthday: false, birthday: null, heard: null, other: "", heardSent: false,

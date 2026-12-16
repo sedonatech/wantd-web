@@ -65,6 +65,33 @@
     --scrim: rgba(14,14,15,0.16);
     --shadow-cartel: 0 12px 44px rgba(14,14,15,0.16);
   }
+  /* ---------------------------------------------------------------- */
+  /* What is laid over the page, one place for its size on every      */
+  /* screen (Agathe, 16 Dec 2026: a change decided "everywhere" must  */
+  /* reach every screen and every size). Every sheet, the piece, the  */
+  /* alert and the entrance are a .layer, fixed over the page, its    */
+  /* way out registered once with layer() (scrim, a pull down on a    */
+  /* phone, Escape). Their card is a .layer-card: the whole width     */
+  /* from the foot on a phone (under 768 px), on a tablet or a Mac a  */
+  /* centred card no wider than its --layer-w. A menu anchored to its */
+  /* button is a .pop. The widths below are the only ones they have.  */
+  /* tools/screens/guard.mjs fails a surface made any other way, and  */
+  /* tools/screens/run.sh photographs each one at every size.         */
+  /* ---------------------------------------------------------------- */
+  :root {
+    --layer-air: 48px;       /* the page seen around a card, 24 a side */
+    --layer-sheet: 620px;    /* a sheet */
+    --layer-wide: 720px;     /* the piece, the carousel */
+    --layer-ask: 360px;      /* a short question */
+    --layer-alert: 300px;    /* the alert, at every size */
+    --layer-column: 430px;   /* the entrance's column */
+    --pop-menu: 160px;       /* a menu's least width */
+    --pop-note: min(260px, calc(100vw - 32px));   /* a note under its button, at most */
+  }
+  .layer { position: fixed; inset: 0; }
+  .layer-card { width: min(var(--layer-w, var(--layer-sheet)), calc(100vw - var(--layer-air))); }
+  @media (max-width: 767px) { .layer-card { width: 100%; } }
+  .pop { position: absolute; z-index: 5; }
   @media (prefers-color-scheme: dark) {
     :root {
       --ivory: #000001;
@@ -382,13 +409,13 @@
   /* The page held still under a card or a sheet, without a jump: the body
      is pinned where she was, and set back there when the card goes. */
   body.held { position: fixed; left: 0; right: 0; overflow: hidden; }
-  #piece { position: fixed; inset: 0; z-index: 40; display: none; }
+  #piece { z-index: 40; display: none; }
   #piece.on { display: block; }
   #piece .scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; transition: opacity 0.3s ease; }
   #piece.in .scrim { opacity: 1; }
   #piece .cartel {
     position: absolute; left: 50%; top: 44px; bottom: 44px;
-    width: min(720px, calc(100vw - 48px));
+    --layer-w: var(--layer-wide);
     transform: translate(-50%, 30px);
     background: var(--ivory);
     border-radius: 22px;
@@ -465,7 +492,7 @@
     .pill button span { padding: 10px 20px; font-size: 16px; }
     main { padding: calc(8px + env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom)); }
     #piece .cartel {
-      top: 60px; bottom: 0; width: 100%; left: 0; transform: translate(0, 40px);
+      top: 60px; bottom: 0; left: 0; transform: translate(0, 40px);
       border-radius: 22px 22px 0 0; box-shadow: var(--shadow-cartel);
     }
     #piece.in .cartel { transform: translate(0, 0); }
@@ -542,12 +569,12 @@
   .whdr .icon-btn { width: 36px; height: 36px; }
   .wmenu { position: relative; }
   #wShare { position: relative; }
-  .wcopied { position: absolute; top: 40px; right: 0; white-space: nowrap; font-size: 12px; font-weight: 300; color: var(--ink-soft); background: var(--surface); padding: 6px 12px; border-radius: 999px; box-shadow: 0 0 0 0.5px rgba(102,102,105,0.12), var(--shadow-pill); pointer-events: none; z-index: 5; }
+  .wcopied { top: 40px; right: 0; white-space: nowrap; font-size: 12px; font-weight: 300; color: var(--ink-soft); background: var(--surface); padding: 6px 12px; border-radius: 999px; box-shadow: 0 0 0 0.5px rgba(102,102,105,0.12), var(--shadow-pill); pointer-events: none; }
   /* A "Friends only" list's link (SED-985): who it opens to, under "Link copied". */
-  .wcopied.two { white-space: normal; width: max-content; max-width: min(260px, calc(100vw - 32px)); border-radius: 14px; text-align: right; line-height: 1.4; }
+  .wcopied.two { white-space: normal; width: max-content; max-width: var(--pop-note); border-radius: 14px; text-align: right; line-height: 1.4; }
   .wcopied .wcopiedline { display: block; }
   .wcopied .wcopiedline:not(:first-child) { margin-top: 2px; color: var(--ink); }
-  .wmenubox { position: absolute; right: 0; top: 40px; background: var(--surface); border-radius: 14px; box-shadow: 0 0 0 0.5px rgba(102,102,105,0.12), var(--shadow-pill); padding: 10px 14px; z-index: 5; min-width: 160px; }
+  .wmenubox { right: 0; top: 40px; background: var(--surface); border-radius: 14px; box-shadow: 0 0 0 0.5px rgba(102,102,105,0.12), var(--shadow-pill); padding: 10px 14px; min-width: var(--pop-menu); }
   .wtabs { display: flex; align-items: center; gap: 20px; overflow-x: auto; scrollbar-width: none; padding: 14px 2px 2px; }
   .wtabs::-webkit-scrollbar { display: none; }
   .wtab { display: inline-flex; align-items: center; gap: 5px; padding: 6px 0; font-size: 14px; font-weight: 400; color: var(--ink-soft); white-space: nowrap; }
@@ -578,12 +605,12 @@
   .cartel .body .wline.soft { color: var(--ink-soft); }
 
   /* The sheet: centred on the Mac, from the foot on a phone. */
-  #wSheet { position: fixed; inset: 0; z-index: 45; display: none; }
+  #wSheet { z-index: 45; display: none; }
   #wSheet.on { display: block; }
   #wSheet .scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; transition: opacity 0.3s ease; }
   #wSheet.in .scrim { opacity: 1; }
   #wSheet .panel {
-    position: absolute; left: 50%; top: 50%; width: min(620px, calc(100vw - 48px)); max-height: calc(100vh - 88px);
+    position: absolute; left: 50%; top: 50%; --layer-w: var(--layer-sheet); max-height: calc(100vh - 88px);
     transform: translate(-50%, calc(-50% + 24px)); opacity: 0; overflow: auto; overscroll-behavior: contain;
     background: var(--ivory); border-radius: 22px; box-shadow: var(--shadow-cartel); padding: 0 22px 20px;
     transition: opacity 0.4s ease-out, transform 0.4s ease-out;
@@ -635,11 +662,11 @@
   .bfoot button:active { transform: scale(0.97); transition: transform 0.12s ease-out; }
   #wSheet .grab { width: 38px; height: 4px; border-radius: 2px; background: var(--ink-soft); opacity: 0.3; margin: 10px auto 0; }
   /* Share: her link, or her pieces as pictures (SED-786). No higher than its two lines. */
-  #wSheet .panel.ask { min-height: 0; width: min(360px, calc(100vw - 48px)); }
+  #wSheet .panel.ask { min-height: 0; --layer-w: var(--layer-ask); }
   .wask { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 20px 4px 6px; }
   .wask .wline { font-size: 15px; color: var(--cobalt); padding: 10px 0; min-height: 44px; }
   /* Her list as a carousel: the pages side by side, which pieces, one button. */
-  #wSheet .panel.carousel { display: flex; flex-direction: column; width: min(720px, calc(100vw - 48px)); height: min(900px, calc(100dvh - 64px)); max-height: none; padding: 0 0 22px; overflow: hidden; }
+  #wSheet .panel.carousel { display: flex; flex-direction: column; --layer-w: var(--layer-wide); height: min(900px, calc(100dvh - 64px)); max-height: none; padding: 0 0 22px; overflow: hidden; }
   .cpager { --ph: min(calc(100dvh - 300px), 650px); flex: 1; min-height: 0; display: flex; align-items: center; gap: 14px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
     padding: 12px calc(50% - var(--ph) * 0.4); scroll-padding: 0 calc(50% - var(--ph) * 0.4); }
   .cpager::-webkit-scrollbar, .cstrip::-webkit-scrollbar { display: none; }
@@ -656,8 +683,7 @@
   .ctick svg { width: 10px; height: 10px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .wbar.cact { flex: none; width: calc(100% - 44px); margin: 16px 22px 0; border-radius: 999px; font-size: 15px; font-weight: 500; }
   @media (max-width: 767px) {
-    #wSheet .panel.ask { width: 100%; }
-    #wSheet .panel.carousel { width: 100%; height: calc(100dvh - 44px); max-height: none; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+    #wSheet .panel.carousel { height: calc(100dvh - 44px); max-height: none; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
     .cpager { --ph: min(calc(100dvh - 270px), calc((100vw - 56px) * 1.25)); }
   }
   /* The feed's Filter sheet (SED-1086): Women, Men and Everyone side by side
@@ -823,8 +849,8 @@
   .wbig:focus { outline: none; border-bottom-color: var(--cobalt); }
 
   /* The alert, as the Mac's: a small centred card, two capsules. */
-  #wAlert { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: var(--scrim); }
-  #wAlert .acard { width: 300px; background: var(--surface); border-radius: 18px; padding: 20px 20px 16px; box-shadow: var(--shadow-cartel); }
+  #wAlert { z-index: 50; display: flex; align-items: center; justify-content: center; background: var(--scrim); }
+  #wAlert .acard { width: var(--layer-alert); background: var(--surface); border-radius: 18px; padding: 20px 20px 16px; box-shadow: var(--shadow-cartel); }
   #wAlert .atitle { font-size: 13px; font-weight: 600; color: var(--ink); }
   #wAlert .abody { font-size: 13px; color: var(--ink); margin-top: 8px; line-height: 1.35; }
   #wAlert .abtns { display: flex; gap: 10px; margin-top: 18px; }
@@ -834,10 +860,10 @@
   /* The entrance of someone new, as the app's OnboardingView: one cobalt
      card from her name to the welcome. A printed invitation stays paper,
      day or night, so these colours are its own, never the theme's. */
-  #wEnter { position: fixed; inset: 0; z-index: 60; display: flex; overflow-y: auto; background: #0228B2; color: #F6F4EE; transition: opacity 0.55s ease-in, transform 0.55s ease-in, filter 0.55s ease-in; }
+  #wEnter { z-index: 60; display: flex; overflow-y: auto; background: #0228B2; color: #F6F4EE; transition: opacity 0.55s ease-in, transform 0.55s ease-in, filter 0.55s ease-in; }
   #wEnter[hidden] { display: none; }
   #wEnter.leaving { opacity: 0; transform: scale(1.12); filter: blur(8px); pointer-events: none; }
-  #wEnter .epage { position: relative; margin: auto; width: 100%; max-width: 430px; min-height: min(100%, 800px); padding: calc(20px + env(safe-area-inset-top)) 30px calc(52px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; transition: opacity 0.4s ease; }
+  #wEnter .epage { position: relative; margin: auto; width: 100%; max-width: var(--layer-column); min-height: min(100%, 800px); padding: calc(20px + env(safe-area-inset-top)) 30px calc(52px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; transition: opacity 0.4s ease; }
   #wEnter .epage.out { position: absolute; left: 0; right: 0; top: 0; bottom: 0; opacity: 0; pointer-events: none; }
   /* One crossfade from page to page, nothing rises or moves inside it (Agathe, 15 Dec 2026: "les mots, ils sautent"). */
   #wEnter .epage:not(.in) { opacity: 0; }
@@ -896,7 +922,7 @@
   }
 
   @media (max-width: 767px) {
-    #wSheet .panel { left: 0; top: auto; bottom: 0; width: 100%; max-height: calc(100vh - 60px); transform: translate(0, 40px); border-radius: 22px 22px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+    #wSheet .panel { left: 0; top: auto; bottom: 0; max-height: calc(100vh - 60px); transform: translate(0, 40px); border-radius: 22px 22px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
     #wSheet.in .panel { transform: translate(0, 0); }
     .wctl .gridsel { display: none; }
   }
@@ -1092,10 +1118,10 @@
           <div class="line1"><span class="name" id="wName"></span><span class="founder" id="wFounder" hidden></span></div>
           <div class="facts" id="wFacts"></div>
         </div>
-        <button type="button" class="icon-btn" id="wShare"><svg viewBox="0 0 16 16"><path d="M8 10V2.5M5.2 5.2 8 2.4l2.8 2.8M4.5 7.5H4a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1h-.5"/></svg><span class="wcopied" id="wCopied" hidden></span></button>
+        <button type="button" class="icon-btn" id="wShare"><svg viewBox="0 0 16 16"><path d="M8 10V2.5M5.2 5.2 8 2.4l2.8 2.8M4.5 7.5H4a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1h-.5"/></svg><span class="wcopied pop" id="wCopied" hidden></span></button>
         <div class="wmenu">
           <button type="button" class="icon-btn" id="wMenu" aria-label="Menu"><svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
-          <div class="wmenubox" id="wMenuBox" hidden><button type="button" class="wline wwrite" id="wWriteUs"><span id="wWriteUsText"></span><span class="wunread" id="wUnread" hidden></span></button><button type="button" class="wline" id="wEditProfile"></button><button type="button" class="wline" id="wPrivacy"></button><button type="button" class="wline" id="wTerms"></button><button type="button" class="wline soft" id="wSignOut"></button><div id="ckSignOut" class="ckhidden"></div></div>
+          <div class="wmenubox pop" id="wMenuBox" hidden><button type="button" class="wline wwrite" id="wWriteUs"><span id="wWriteUsText"></span><span class="wunread" id="wUnread" hidden></span></button><button type="button" class="wline" id="wEditProfile"></button><button type="button" class="wline" id="wPrivacy"></button><button type="button" class="wline" id="wTerms"></button><button type="button" class="wline soft" id="wSignOut"></button><div id="ckSignOut" class="ckhidden"></div></div>
         </div>
       </div>
       <div class="wtabs" id="wTabs"></div>
@@ -1184,21 +1210,21 @@
 </main>
 
 <!-- A sheet: add a want, a list, an edit, the budget -->
-<div id="wSheet" role="dialog" aria-modal="true">
+<div id="wSheet" class="layer" role="dialog" aria-modal="true">
   <div class="scrim" id="wSheetScrim"></div>
-  <div class="panel" id="wSheetPanel"></div>
+  <div class="panel layer-card" id="wSheetPanel"></div>
 </div>
-<div id="wAlert" role="alertdialog" hidden>
+<div id="wAlert" class="layer" role="alertdialog" hidden>
   <div class="acard"><div class="atitle"></div><div class="abody"></div><div class="abtns"><button type="button" class="acancel" data-t="cancel">Cancel</button><button type="button" class="aok">Delete</button></div></div>
 </div>
 
 <!-- The entrance of someone new: her name, her birthday, whose pieces her feed shows, where she heard of us, the welcome -->
-<div id="wEnter" role="dialog" aria-modal="true" hidden></div>
+<div id="wEnter" class="layer" role="dialog" aria-modal="true" hidden></div>
 
 <!-- One piece -->
-<div id="piece" role="dialog" aria-modal="true">
+<div id="piece" class="layer" role="dialog" aria-modal="true">
   <div class="scrim" id="pieceScrim"></div>
-  <div class="cartel" id="cartel">
+  <div class="cartel layer-card" id="cartel">
     <div class="grab"></div>
     <button type="button" class="close" id="pieceClose" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M1 1 L11 11 M11 1 L1 11"/></svg></button>
     <div class="hero" id="pieceHero"></div>
@@ -2799,6 +2825,29 @@ function swipeToClose(panel, close) {
   panel.addEventListener("touchend", end);
   panel.addEventListener("touchcancel", end);
 }
+// ---------------------------------------------------------------------------
+// What is laid over the page, one place for its way out (the style's
+// .layer, Agathe, 16 Dec 2026). Each layer is registered here once: its
+// scrim closes it, so does a pull down from its top on a phone
+// (swipeToClose), and Escape closes the top-most one open. A layer that
+// closes by its own buttons only (the alert, the entrance) is registered
+// all the same, with none of these.
+// ---------------------------------------------------------------------------
+const layers = [];
+function layer(root, card, { isOpen, close = null, scrim = false, swipe = false, escape = false }) {
+  const l = { root, card, isOpen, close, escape };
+  layers.push(l);
+  if (scrim) root.querySelector(":scope > .scrim").addEventListener("click", () => close());
+  if (swipe) swipeToClose(card, () => close());
+  return l;
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const open = layers.filter((l) => l.escape && l.isOpen());
+  if (!open.length) return;
+  const z = (l) => Number(getComputedStyle(l.root).zIndex) || 0;
+  open.reduce((top, l) => (z(l) > z(top) ? l : top)).close();
+});
 let holds = 0, heldAt = 0;
 function holdPage(on) {
   if (on) {
@@ -3019,11 +3068,9 @@ function closePiece(fromHistory) {
 let closingByBack = false;
 // How many pieces of More like this lie open over the first one.
 let pieceDepth = 0;
-document.getElementById("pieceScrim").addEventListener("click", () => closePiece());
+// Its scrim, a pull down on a phone, Escape (a sheet over the card closes alone: it is above).
+layer(document.getElementById("piece"), document.getElementById("cartel"), { isOpen: () => !!pieceOpen, close: () => closePiece(), scrim: true, swipe: true, escape: true });
 document.getElementById("pieceClose").addEventListener("click", () => closePiece());
-swipeToClose(document.getElementById("cartel"), () => closePiece());
-// Escape closes what is on top: a sheet over the card closes alone.
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pieceOpen && !(window.Wishes && window.Wishes.sheetIsOpen && window.Wishes.sheetIsOpen())) closePiece(); });
 
 // ---------------------------------------------------------------------------
 // Where she is: /feed/, ?store=zara.com, ?p=<id>. The browser's own back.
@@ -3248,7 +3295,7 @@ REGULAR.addEventListener("change", () => {
 });
 </script>
 <script src="/feed/account.js?v=14"></script>
-<script src="/feed/wishes.js?v=56"></script>
+<script src="/feed/wishes.js?v=57"></script>
 <script src="/feed/friends.js?v=25"></script>
 </body>
 </html>
