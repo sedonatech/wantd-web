@@ -32,6 +32,9 @@ const F = words("F", {
   letChoose: "Let them choose", nameAmount: (n) => `Name an amount. ${n} picks the piece it becomes, and you shop it yourself.`, promise: "Promise it", oneMoment: "One moment...",
   promiseWith: (n) => `Your promise is with ${n}.`, theyChoose: "They will choose a piece from their wishlist, and you will hear about it.", failed: "That did not go through", checkConn: "Check your connection and try again.",
   from: (n) => `From ${n}`, done: "Done",
+  followersWord: "Followers", followBack: "Follow back", unfollowAsk: (n) => `Stop following ${n}?`, unfollow: "Unfollow",
+  noFollowers: "No one follows you yet.", noFollowersBody: "Share your handle: whoever follows you will be here.", followersHint: "Shows who follows you and who you follow",
+  youFollow: "Following", friendsWord: "Friends", followSomeone: "Follow someone and they'll wait for you here.", nameOrHandle: "A name or @handle", back: "Back", searchWord: "Search",
 });
 
 const FOUNDER = "_e4a756c55355bc6245fe776aede18bbb";
@@ -540,28 +543,218 @@ function paintVisit() {
   wall.add(list, { counts: countOf, status: (it) => me().loaded && !isMineOrShared(it), star: true });
 }
 
+/// Her follow of a member written or taken back, as the app writes it.
+/// Throws when it did not go through.
+async function writeFollow(owner, on) {
+  if (K.DEMO) return;
+  if (viaBridge()) { if (on) await Bridge().follow(owner); else await Bridge().unfollow(owner); }
+  else {
+    const name = `follow-${me().id}-${owner}`;
+    if (on) {
+      const fields = { followerID: f(me().id, "STRING"), followedID: f(owner, "STRING"), status: f("accepted", "STRING") };
+      if (me().profile && me().profile.h) fields.followerHandle = f(me().profile.h, "STRING");
+      const res = await db().saveRecords([{ recordType: "Follow", recordName: name, fields }], { operationType: "forceUpdate" });
+      if (res.hasErrors) throw new Error(res.errors[0].ckErrorCode);
+    } else {
+      const res = await db().deleteRecords([{ recordName: name }]);
+      if (res.hasErrors && !res.errors.every((e) => e.ckErrorCode === "NOT_FOUND")) throw new Error(res.errors[0].ckErrorCode);
+    }
+  }
+  if (on) { if (!circle.following.includes(owner)) circle.following.push(owner); circle.loaded = false; /* dealt again on the next visit of the tab */ }
+  else { circle.following = circle.following.filter((id) => id !== owner); circle.mutual.delete(owner); circle.friends = circle.friends.filter((fr) => fr.owner !== owner); }
+  if (on) follows.mine.add(owner); else follows.mine.delete(owner);
+}
 async function toggleFollow() {
   if (!visit.owner || visit.owner === me().id) return;
   const was = visit.following;
   visit.following = !was; visit.profile.fr = Math.max(0, (visit.profile.fr || 0) + (was ? -1 : 1)); paintVisit();
+  try { await writeFollow(visit.owner, !was); }
+  catch (e) { visit.following = was; visit.profile.fr = Math.max(0, (visit.profile.fr || 0) + (was ? 1 : -1)); paintVisit(); console.log("follow failed", e); }
+}
+
+// ---------------------------------------------------------------------------
+// Who follows her and who she follows (SED-1098, the app's FollowersView):
+// two words, a line a person, "Follow back" in black, "Friends" once both
+// follow. Hers alone, from her own page. Read live, newest first, sixty
+// followers at a time.
+// ---------------------------------------------------------------------------
+const follows = { me: "", side: 0, followers: [], following: [], mine: new Set(), back: new Set(), next: null, all: false, loaded: false, loading: false, more: false, failed: false, at: 0, q: "", found: [], looking: false, seq: 0, busy: new Set() };
+const FOLLOW_PAGE = 60;
+
+/// Names by id from the worker, portraits from the profiles: one who left has no line.
+async function namesOf(ids) {
+  const out = new Map();
+  for (let i = 0; i < ids.length; i += 100) {
+    const page = await getJSON("/people?owners=" + ids.slice(i, i + 100).join(","));
+    for (const p of page.people || []) out.set(p.o, { o: p.o, h: p.h, n: p.n, e: p.e || null });
+  }
+  return out;
+}
+const personRows = (ids, names) => [...new Set(ids)].filter((o) => names.has(o) && o !== me().id && !blocked.has(o)).map((o) => names.get(o));
+async function facesFor(people) {
+  const seq = follows.seq, faces = await portraits(people.map((p) => p.o));
+  let moved = false;
+  for (const p of people) { const a = faces[p.o]; if (a && (a.avatarURL || a.e)) { Object.assign(p, a); moved = true; } }
+  if (moved && seq === follows.seq) paintFollows();
+}
+/// One page of her followers from iCloud, and where the next one starts.
+async function followersPage(after) {
+  const res = after ? await db().performQuery(after, { resultsLimit: FOLLOW_PAGE }) : await db().performQuery({ recordType: "Follow", filterBy: [
+    { fieldName: "followedID", comparator: "EQUALS", fieldValue: { value: me().id } },
+    { fieldName: "status", comparator: "EQUALS", fieldValue: { value: "accepted" } }],
+    sortBy: [{ fieldName: "___createTime", ascending: false }] }, { resultsLimit: FOLLOW_PAGE, desiredKeys: ["followerID"] });
+  if (res.hasErrors) throw new Error(res.errors[0].ckErrorCode);
+  return { ids: res.records.map((r) => r.fields.followerID && r.fields.followerID.value).filter(Boolean), next: res.moreComing ? res : null };
+}
+async function loadFollows() {
+  if (follows.loading) return;
+  const seq = ++follows.seq, id = me().id;
+  if (follows.me !== id) Object.assign(follows, { me: id, followers: [], following: [], mine: new Set(), back: new Set(), next: null, all: false, loaded: false });
+  follows.loading = true; follows.failed = false; paintFollows();
   try {
-    const name = `follow-${me().id}-${visit.owner}`;
-    if (viaBridge()) {
-      if (was) { await Bridge().unfollow(visit.owner); circle.following = circle.following.filter((id) => id !== visit.owner); circle.mutual.delete(visit.owner); circle.friends = circle.friends.filter((fr) => fr.owner !== visit.owner); }
-      else { await Bridge().follow(visit.owner); if (!circle.following.includes(visit.owner)) circle.following.push(visit.owner); circle.loaded = false; }
-    } else if (was) {
-      const res = await db().deleteRecords([{ recordName: name }]);
-      if (res.hasErrors && !res.errors.every((e) => e.ckErrorCode === "NOT_FOUND")) throw new Error(res.errors[0].ckErrorCode);
-      circle.following = circle.following.filter((id) => id !== visit.owner); circle.mutual.delete(visit.owner); circle.friends = circle.friends.filter((fr) => fr.owner !== visit.owner);
+    let followers, following, back, next = null, faces = true;
+    if (K.DEMO) {
+      // On a local try, members of the community stand in for hers.
+      followers = ((await getJSON("/people?q=ma&limit=14")).people || []); following = followers.slice(3, 9); back = following.map((p) => p.o);
+    } else if (viaBridge()) {
+      const r = await Bridge().followLists();
+      followers = r.followers; following = r.following; back = r.followBack; next = r.next; faces = false;
     } else {
-      const fields = { followerID: f(me().id, "STRING"), followedID: f(visit.owner, "STRING"), status: f("accepted", "STRING") };
-      if (me().profile && me().profile.h) fields.followerHandle = f(me().profile.h, "STRING");
-      const res = await db().saveRecords([{ recordType: "Follow", recordName: name, fields }], { operationType: "forceUpdate" });
-      if (res.hasErrors) throw new Error(res.errors[0].ckErrorCode);
-      if (!circle.following.includes(visit.owner)) circle.following.push(visit.owner);
-      circle.loaded = false;   // dealt again on the next visit of the tab
+      const [page, mine] = await Promise.all([followersPage(null), queryAll({ recordType: "Follow", filterBy: [
+        { fieldName: "followerID", comparator: "EQUALS", fieldValue: { value: id } },
+        { fieldName: "status", comparator: "EQUALS", fieldValue: { value: "accepted" } }],
+        sortBy: [{ fieldName: "___createTime", ascending: false }] }, { resultsLimit: 200, desiredKeys: ["followedID"] })]);
+      const ids = mine.map((r) => r.fields.followedID && r.fields.followedID.value).filter((o) => o && o !== "_pending-follow");
+      const [names, mutual] = await Promise.all([namesOf([...new Set(page.ids.concat(ids))]), mutualIDs(ids)]);
+      followers = personRows(page.ids, names); following = personRows(ids, names); back = [...mutual]; next = page.next;
     }
-  } catch (e) { visit.following = was; visit.profile.fr = Math.max(0, (visit.profile.fr || 0) + (was ? 1 : -1)); paintVisit(); console.log("follow failed", e); }
+    if (seq !== follows.seq) return;
+    const seen = (p) => p && p.o !== id && !blocked.has(p.o);
+    Object.assign(follows, { followers: followers.filter(seen), following: following.filter(seen), mine: new Set(following.map((p) => p.o)), back: new Set(back), next, all: !next, loaded: true, at: Date.now() });
+    if (faces) facesFor([...new Set(follows.followers.concat(follows.following))]);
+  } catch (e) { if (seq === follows.seq) follows.failed = true; console.log("follow lists failed", e); }
+  if (seq === follows.seq) { follows.loading = false; paintFollows(); }
+}
+async function moreFollowers() {
+  if (follows.more || !follows.next || follows.side !== 0 || follows.q) return;
+  const seq = follows.seq; follows.more = true; paintFollowsFoot();
+  try {
+    let people, next;
+    if (viaBridge()) { const r = await Bridge().followLists({ after: follows.next }); people = r.followers; next = r.next; }
+    else { const page = await followersPage(follows.next); people = personRows(page.ids, await namesOf(page.ids)); next = page.next; }
+    if (seq === follows.seq) {
+      const here = new Set(follows.followers.map((p) => p.o));
+      people = people.filter((p) => !here.has(p.o) && !blocked.has(p.o));
+      follows.followers = follows.followers.concat(people); follows.next = next; follows.all = !next;
+      if (!viaBridge()) facesFor(people);
+    }
+  } catch (e) { console.log("more followers failed", e); }
+  follows.more = false; if (seq === follows.seq) paintFollows();
+}
+/// Among every follower, shown yet or not, those a name finds.
+let findToken = 0;
+async function findFollowers() {
+  const t = ++findToken, q = follows.q;
+  if (q.length < 2 || follows.all) { follows.found = []; follows.looking = false; paintFollows(); return; }
+  follows.looking = true; paintFollows();
+  await new Promise((r) => setTimeout(r, 280));
+  if (t !== findToken) return;
+  let found = [];
+  try {
+    if (viaBridge()) found = (await Bridge().followLists({ q })).followers;
+    else {
+      const hits = ((await getJSON("/people?q=" + encodeURIComponent(q) + "&limit=30")).people || []).filter((p) => p.o !== me().id);
+      const mine = hits.length ? await mutualIDs(hits.map((p) => p.o)) : new Set();
+      found = hits.filter((p) => mine.has(p.o));
+    }
+  } catch (e) { console.log("follower search failed", e); }
+  if (t !== findToken) return;
+  follows.found = found.filter((p) => !blocked.has(p.o)); follows.looking = false; paintFollows();
+}
+const foldName = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const namedLike = (p, q) => foldName(p.h).startsWith(q) || foldName(p.h).startsWith("wtd-" + q) || foldName(p.n).split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(q));
+
+function paintFollowsFoot() { $("flMore").innerHTML = follows.more ? '<div class="state"><div class="spin"></div></div>' : ""; }
+function paintFollows() {
+  if ($("follows").hidden) return;
+  if (!me().id) return;
+  const followers = follows.all ? follows.followers.length : Math.max((me().profile && me().profile.fr) || 0, follows.followers.length);
+  const following = follows.following.filter((p) => follows.mine.has(p.o)).length;
+  [[F.followersWord, followers], [F.following, following]].forEach(([w, n], i) => {
+    const b = $("flWord" + i); b.querySelector("span").textContent = w; b.querySelector("i").textContent = n.toLocaleString(LOCALE); b.setAttribute("aria-selected", String(follows.side === i));
+  });
+  // With a handful of people a loupe has nothing to look for.
+  $("flSearch").hidden = !(Math.max(followers, following) > 8 || !$("flField").hidden);
+  const all = follows.side === 0 ? follows.followers : follows.following;
+  let people = all;
+  if (follows.q) {
+    people = all.filter((p) => namedLike(p, follows.q));
+    if (follows.side === 0) { const here = new Set(people.map((p) => p.o)); people = people.concat(follows.found.filter((p) => !here.has(p.o))); }
+  }
+  const list = $("flList"), state = $("flState");
+  list.innerHTML = ""; state.hidden = true;
+  for (const p of people) list.appendChild(followRow(p));
+  if (!people.length) {
+    if (follows.loading || (follows.looking && follows.side === 0)) { state.hidden = false; state.innerHTML = '<div class="spin"></div>'; }
+    else if (follows.failed) { state.hidden = false; state.textContent = F.checkConn; }
+    else if (follows.q) { state.hidden = false; state.textContent = F.noMember; }
+    else if (follows.loaded) list.appendChild(noFollows());
+  }
+  paintFollowsFoot();
+}
+/// "Friends" when both follow, "Following" when she does, else her way to follow.
+function followRow(p) {
+  const row = el("div", "flrow");
+  const open = el("button", "open"); open.type = "button";
+  open.appendChild(avatar(p, 52));
+  const who = el("div", "who"); who.appendChild(el("div", "n", p.n || p.h)); const h = el("div", "h"); const at = el("bdi", null, "@" + p.h); at.dir = "ltr"; h.appendChild(at); who.appendChild(h);   // "@wtd-", never "wtd-@", in Arabic and Hebrew open.appendChild(who);
+  open.addEventListener("click", () => go({ tab: "friends", u: p.h }));
+  row.appendChild(open);
+  const mine = follows.mine.has(p.o), hers = follows.side === 0 || follows.back.has(p.o) || follows.followers.some((x) => x.o === p.o);
+  const b = el("button", "stand"); b.type = "button";
+  if (mine) b.textContent = hers ? F.friendsWord : F.youFollow; else b.appendChild(el("b", null, hers ? F.followBack : F.follow));
+  // Stopping asks first: on a list a finger slips easily.
+  b.addEventListener("click", () => { if (mine) K.alert(F.unfollowAsk(p.n || p.h), "", F.unfollow, () => setFollow(p, false)); else setFollow(p, true); });
+  row.appendChild(b);
+  return row;
+}
+/// At once on screen, put back if the cloud refuses. One she stops following
+/// keeps her line until the page is read again: one tap undoes.
+function setFollow(p, on) {
+  if (follows.busy.has(p.o)) return;
+  follows.busy.add(p.o);
+  if (on) { follows.mine.add(p.o); if (!follows.following.some((x) => x.o === p.o)) follows.following.unshift(p); } else follows.mine.delete(p.o);
+  if (follows.side === 0) follows.back.add(p.o);
+  paintFollows();
+  writeFollow(p.o, on).catch((e) => { if (on) follows.mine.delete(p.o); else follows.mine.add(p.o); console.log("follow failed", e); })
+    .finally(() => { follows.busy.delete(p.o); paintFollows(); });
+}
+function noFollows() {
+  const box = el("div", "flempty");
+  if (follows.side === 1) { box.appendChild(el("div", "t", F.followSomeone)); return box; }
+  box.appendChild(el("div", "t", F.noFollowers)); box.appendChild(el("div", "b", F.noFollowersBody));
+  const h = me().profile && me().profile.h;
+  if (h) {
+    const b = quietLine(F.share(h), async () => {
+      const url = SHARE_HOST + "/@" + h;
+      try { if (navigator.share) await navigator.share({ url }); else { await navigator.clipboard.writeText(url); b.textContent = F.copied; setTimeout(() => { b.textContent = F.share(h); }, 1800); } } catch (e) {}
+    });
+    box.appendChild(b);
+  }
+  return box;
+}
+let followsWired = false;
+function wireFollows() {
+  if (followsWired) return; followsWired = true;
+  $("flBack").setAttribute("aria-label", F.back); $("flSearch").setAttribute("aria-label", F.searchWord);
+  $("flBack").addEventListener("click", () => { if (history.length > 1) history.back(); else go({ tab: "wishes" }); });
+  for (const i of [0, 1]) $("flWord" + i).addEventListener("click", () => { if (follows.side === i) { window.scrollTo({ top: 0, behavior: "smooth" }); return; } follows.side = i; paintFollows(); $("flPage").animate([{ opacity: 0 }, { opacity: 1 }], { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280, easing: "ease-out" }); });
+  const field = $("flField"); field.placeholder = F.nameOrHandle; field.setAttribute("aria-label", F.nameOrHandle);
+  const search = (on) => { field.hidden = !on; $("flSearch").setAttribute("aria-expanded", String(on)); if (on) field.focus(); else { field.value = ""; follows.q = ""; follows.found = []; } paintFollows(); };
+  $("flSearch").addEventListener("click", () => search(field.hidden));
+  field.addEventListener("keydown", (e) => { if (e.key === "Escape") search(false); });
+  field.addEventListener("input", () => { follows.q = foldName(field.value.trim()).replace(/^@/, ""); findFollowers(); });
+  new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) moreFollowers(); }, { rootMargin: "900px" }).observe($("flMore"));
 }
 
 // ---------------------------------------------------------------------------
@@ -944,6 +1137,14 @@ function wire() {
 // On the Feed too, from the first page (FeedView.swift:990): the member link.
 $("memberLink").textContent = F.lookingMember; $("memberLink").addEventListener("click", openMemberSearch);
 window.Friends = {
+  /// Her two lists; signed out, her own page and its door.
+  enterFollows() {
+    window.Wishes.wake();
+    if (!me().id) { if (signedOutForSure()) go({ tab: "wishes" }); return; }
+    wireFollows();
+    paintFollows();
+    if (follows.me !== me().id || !follows.loaded || Date.now() - follows.at > 60000) loadFollows();
+  },
   enter(handle, list) {
     window.Wishes.wake();   // the member is signed in once, for both tabs
     if (!wired) { wired = true; wire(); }
@@ -965,10 +1166,11 @@ window.Friends = {
   /// Whether her want mark is on this piece's product (her own copy of it).
   hasWanted(it) { const m = me(); return !!m.id && !!it.u && m.items.some((x) => x.u && urlKey(x.u) === urlKey(it.u)); },
   ownerName, ownerHandle,
-  onAuth() { circle.loaded = false; circle.loading = false; circle.friends = []; circle.pending = []; if (!$("friends").hidden) window.Friends.enter(visit.handle, linkList && linkList.handle === bareHandle(visit.handle) ? linkList.id : ""); },
+  onAuth() { if (!$("follows").hidden) window.Friends.enterFollows(); circle.loaded = false; circle.loading = false; circle.friends = []; circle.pending = []; if (!$("friends").hidden) window.Friends.enter(visit.handle, linkList && linkList.handle === bareHandle(visit.handle) ? linkList.id : ""); },
   isBlocked: (owner) => blocked.has(owner),
 };
 // The page's own state first: the address may already read /@handle.
+if (!document.getElementById("follows").hidden) window.Friends.enterFollows();
 if (!document.getElementById("friends").hidden) { const st = history.state || {}, q = new URL(location.href).searchParams; window.Friends.enter(st.u || q.get("u") || "", st.list || q.get("list") || ""); }
 // The member is known from the first page, the Feed included: "Also want
 // this" and Report need her there too.

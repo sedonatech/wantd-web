@@ -42,7 +42,7 @@
   var asked = /[?&]lang=([A-Za-z-]+)/.exec(location.search);
   if (asked && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && (asked[1] === "en" || known.indexOf(asked[1]) >= 0)) pick = asked[1];
   window.WANTD_LANG = pick;
-  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=18"><\/script>');
+  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=19"><\/script>');
 })();
 </script>
 <script src="/feed/ck.js?v=1"></script>
@@ -906,6 +906,39 @@
   .frow { display: flex; align-items: center; gap: 14px; padding-top: 6px; }
   .fcapsule { padding: 12px 22px; border-radius: 999px; background: var(--ink); color: var(--ivory); font-size: 13px; letter-spacing: 0.3px; }
   .wavatar.inline { flex: none; }
+  /* Her two lists (SED-1098), as the app's FollowersView: two words, a line a person. */
+  #wFacts button { font: inherit; font-weight: 300; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; padding: 12px 0; margin: -12px 0; }
+  #follows { max-width: 640px; margin: 0 auto; padding: 4px 6px 40px; }
+  .flbar { display: flex; justify-content: space-between; }
+  .flicon { width: 44px; height: 44px; display: inline-flex; align-items: center; color: var(--ink); }
+  #flSearch { justify-content: flex-end; }
+  .flicon[hidden] { display: none; }
+  .flicon svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+  .flicon .cross, .flicon[aria-expanded="true"] .loupe { display: none; }
+  .flicon[aria-expanded="true"] .cross { display: block; }
+  [dir="rtl"] #flBack svg { transform: scaleX(-1); }
+  .flwords { display: flex; gap: 22px; margin-top: 2px; }
+  .flwords button { display: inline-flex; align-items: baseline; gap: 6px; min-height: 44px; min-width: 0; color: var(--ink-soft); transition: color 0.22s ease-out; }
+  .flwords button[aria-selected="true"] { color: var(--ink); }
+  .flwords span { font-size: clamp(19px, 6.6vw, 26px); font-weight: 300; letter-spacing: -0.6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .flwords i { font-style: normal; font-size: 15px; font-weight: 300; }
+  #flField { width: 100%; height: 42px; margin-top: 12px; border: 0; border-radius: 12px; padding: 0 14px; font: inherit; font-size: 16px; font-weight: 300; color: var(--ink); caret-color: var(--cobalt); background: var(--ivory-deep); -webkit-appearance: none; appearance: none; }
+  #flField[hidden] { display: none; }
+  #flField::placeholder { color: var(--ink-soft); opacity: 1; }
+  #flField::-webkit-search-cancel-button { display: none; }
+  #flList { margin-top: 10px; }
+  .flrow { display: flex; align-items: center; gap: 14px; padding: 9px 0; }
+  .flrow .open { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; text-align: left; }
+  .flrow .wavatar { width: 52px; height: 52px; }
+  .flrow .who { min-width: 0; }
+  .flrow .n { font-size: 16px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .flrow .h { font-size: 13px; font-weight: 300; color: var(--ink-soft); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .flrow .stand { flex: none; min-height: 44px; display: inline-flex; align-items: center; font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+  .flrow .stand b { font-weight: 500; line-height: 32px; padding: 0 14px; border-radius: 999px; background: var(--ink); color: var(--ivory); }
+  .flrow button:active, .flwords button:active { opacity: 0.6; }
+  .flempty { padding-top: 24px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  .flempty .t { font-size: 20px; font-weight: 300; letter-spacing: -0.3px; color: var(--ink); }
+  .flempty .b { font-size: 15px; font-weight: 300; color: var(--ink-soft); line-height: 1.45; }
   .vhead { display: flex; align-items: center; gap: 12px; padding-top: 12px; }
   .vhead .back { width: 30px; height: 36px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); flex: none; }
   .vhead .back svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1026,6 +1059,20 @@
       <div id="wState" class="state" hidden></div>
       <div class="wall" id="wWall"></div>
     </div>
+  </section>
+
+  <!-- Who follows her, who she follows (SED-1098) -->
+  <section id="follows" hidden>
+    <div class="flbar">
+      <button type="button" class="flicon" id="flBack"><svg viewBox="0 0 16 16"><path d="M10 2.5 L4.5 8 L10 13.5"/></svg></button>
+      <button type="button" class="flicon" id="flSearch" aria-expanded="false" hidden><svg class="loupe" viewBox="0 0 16 16"><circle cx="6.8" cy="6.8" r="5.2"/><path d="M10.6 10.6 L15 15"/></svg><svg class="cross" viewBox="0 0 16 16"><path d="M3 3 L13 13 M13 3 L3 13"/></svg></button>
+    </div>
+    <div class="flwords" role="tablist">
+      <button type="button" role="tab" id="flWord0" aria-controls="flPage"><span></span><i></i></button>
+      <button type="button" role="tab" id="flWord1" aria-controls="flPage"><span></span><i></i></button>
+    </div>
+    <input type="search" id="flField" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" hidden>
+    <div id="flPage" role="tabpanel"><div id="flList"></div><div id="flState" class="state" hidden></div><div id="flMore"></div></div>
   </section>
 
   <!-- Friends -->
@@ -2906,8 +2953,8 @@ window.prettify = prettify;
 let arriving = null;
 function show(section, animate) {
   const next = document.getElementById(section);
-  for (const id of ["river", "store", "wishes", "friends"]) document.getElementById(id).hidden = id !== section;
-  markTab(section === "wishes" ? "tabWishes" : section === "friends" ? "tabFriends" : "tabFeed");
+  for (const id of ["river", "store", "wishes", "friends", "follows"]) document.getElementById(id).hidden = id !== section;
+  markTab(section === "wishes" || section === "follows" ? "tabWishes" : section === "friends" ? "tabFriends" : "tabFeed");
   window.scrollTo(0, 0);
   if (arriving) { arriving.cancel(); arriving = null; }
   // The screen arrives in a fade (opacity alone: a transform on the section
@@ -2989,7 +3036,7 @@ function go(dest) {
   want = st;
   // The glass leaves at once; the screen is built on the frame after, so
   // the glide never waits for the build.
-  markTab(st.tab === "wishes" ? "tabWishes" : st.tab === "friends" ? "tabFriends" : "tabFeed");
+  markTab(st.tab === "wishes" || st.tab === "followers" ? "tabWishes" : st.tab === "friends" ? "tabFriends" : "tabFeed");
   afterFrame(() => render(st, true));
 }
 /// After the next frame is painted; dropped if a newer screen came first.
@@ -3006,6 +3053,7 @@ function render(st, animate) {
   want = st;
   if (pieceOpen) closePiece(true);
   if (st.tab === "wishes") { show("wishes", animate); if (window.Wishes) window.Wishes.enter(st.list || ""); }
+  else if (st.tab === "followers") { show("follows", animate); if (window.Friends) window.Friends.enterFollows(); }
   else if (st.tab === "friends") { show("friends", animate); if (window.Wishes) window.Wishes.wake(); if (window.Friends) window.Friends.enter(st.u || "", st.list || ""); }
   else if (st.store) { show("store", animate); openStore(st.store, st.name); }
   else { show("river", animate); if (sideOn()) showSide(); }
@@ -3089,7 +3137,7 @@ REGULAR.addEventListener("change", () => {
 });
 </script>
 <script src="/feed/account.js?v=11"></script>
-<script src="/feed/wishes.js?v=52"></script>
-<script src="/feed/friends.js?v=22"></script>
+<script src="/feed/wishes.js?v=53"></script>
+<script src="/feed/friends.js?v=23"></script>
 </body>
 </html>
