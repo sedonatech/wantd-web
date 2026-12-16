@@ -998,7 +998,7 @@ function othersActions(it, body, opts) {
     foot.appendChild(ok);
     foot.appendChild(quietLine(F.cancel || K.W.cancel, () => closeSheet(), true));
     setTimeout(() => field.focus({ preventScroll: true }), 50);
-  });
+  }, { close: false });
 
   // --- Send to someone: the app's words and the piece's own link.
   const sendToSomeone = async () => {

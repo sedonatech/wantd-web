@@ -799,13 +799,22 @@ function peopleIcon() { const s = document.createElementNS("http://www.w3.org/20
 // Sheets: one quiet panel, centred on the Mac, from the foot on a phone.
 // ---------------------------------------------------------------------------
 let sheetOpen = null;
-function openSheet(build) {
+/// Every sheet carries the thin cross top right, the way out of every screen
+/// in the apps (SED-1100, Agathe 16 Dec 2026); a sheet that names its own
+/// Cancel or Not now opens with { close: false }. Escape and the scrim close too.
+function openSheet(build, { close = true } = {}) {
   closeSheet(true);
   const root = $("wSheet"), panel = $("wSheetPanel");
   panel.innerHTML = '<div class="grab"></div>';
   panel.classList.remove("budget", "sided", "chat", "better", "ask", "carousel"); root.classList.remove("budget");
   panel.style.bottom = ""; chat.paint = null;
   build(panel);
+  if (close) {
+    const x = el("button", "wclose"); x.type = "button"; x.setAttribute("aria-label", T.close);
+    x.innerHTML = '<svg viewBox="0 0 12 12"><path d="M1 1 L11 11 M11 1 L1 11"/></svg>';
+    x.addEventListener("click", () => closeSheet());
+    panel.appendChild(x);
+  }
   root.classList.add("on");
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("in")));
   holdPage(true);
@@ -3217,7 +3226,7 @@ function askRating(it, first, done) {
     foot.appendChild(send);
     const later = quietLine(W.notNow, () => closeSheet(), true); later.classList.add("rlater"); foot.appendChild(later);
     foot.appendChild(err);
-  });
+  }, { close: false });
 }
 
 window.Wishes = {

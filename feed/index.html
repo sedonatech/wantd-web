@@ -441,9 +441,12 @@
   .cartel .body .shop:active { opacity: 0.85; }
   /* The app has no close button: the scrim and Escape close the cartel. One
      stays for the keyboard and the screen reader, out of sight until focused. */
-  .cartel .close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); opacity: 0; pointer-events: none; }
-  .cartel .close svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 1.4; fill: none; stroke-linecap: round; }
-  .cartel .close:focus-visible { opacity: 1; pointer-events: auto; }
+  /* The way out of every screen, as in the apps (SED-1100, Agathe 16 Dec
+     2026: members did not know how to close; "pas assez discret" with a
+     round): a bare thin cross in soft ink, top right. Scrim and Escape too. */
+  .cartel .close, #wSheet .wclose { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-soft); background: none; border: 0; padding: 0; cursor: pointer; z-index: 3; }
+  .cartel .close svg, #wSheet .wclose svg { width: 11px; height: 11px; stroke: currentColor; stroke-width: 1.1; fill: none; stroke-linecap: round; }
+  .cartel .close:hover, #wSheet .wclose:hover { color: var(--ink); }
   .cartel .grab { display: none; }
   /* More like this (SED-863): the feed's own wall under a piece met in the
      feed, its title plain (the app's 20 pt semibold), the wall's own air. */
@@ -3163,7 +3166,7 @@ REGULAR.addEventListener("change", () => {
 });
 </script>
 <script src="/feed/account.js?v=12"></script>
-<script src="/feed/wishes.js?v=54"></script>
-<script src="/feed/friends.js?v=23"></script>
+<script src="/feed/wishes.js?v=55"></script>
+<script src="/feed/friends.js?v=24"></script>
 </body>
 </html>
