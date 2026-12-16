@@ -1,0 +1,13 @@
+{
+  "name": "wantd-web-screens",
+  "private": true,
+  "description": "Screenshot tests of every presented web screen, at every size. Local tooling only: never part of the site.",
+  "type": "module",
+  "scripts": {
+    "guard": "node guard.mjs",
+    "screens": "./run.sh"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}
