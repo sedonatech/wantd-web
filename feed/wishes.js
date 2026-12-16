@@ -1120,7 +1120,9 @@ function openAddSheet() {
       draft = { n: read.name || "", s: read.store || "", b: read.brand || undefined, pa: typeof read.priceAmount === "number" ? read.priceAmount : undefined, pc: read.priceCurrency || undefined,
                 // The shop's own "was" (SED-980), kept only with the very price it belongs to.
                 pw: typeof read.priceWas === "number" ? read.priceWas : undefined, pwFor: read.priceAmount,
-                u: read.url || t, i: (read.images || [])[0], ic: read.images || [], blocked: !!read.blocked, storefront: !!read.storefront || looksLikeStorefront(read.url || t) };
+                u: read.url || t, i: (read.images || [])[0], ic: read.images || [], blocked: !!read.blocked, storefront: !!read.storefront || looksLikeStorefront(read.url || t),
+                // The formats the page sells at several prices (SED-1111).
+                fm: Array.isArray(read.formats) ? read.formats : [] };
       const already = me.items.some((it) => it.u && urlKey(it.u) === urlKey(draft.u));
       card = editableCard(draft, { already });
       const wrap = el("div");
@@ -1169,8 +1171,19 @@ function openAddSheet() {
 // ---------------------------------------------------------------------------
 // Writing: a piece as the app writes it (CloudKitService.record(from:)).
 // ---------------------------------------------------------------------------
+/// At the save (SED-1111): the format whose price she keeps becomes the
+/// piece's address (Sephora's own page for each size, Shopify's ?variant=),
+/// so that every watch reads that format and no other. As the app does.
+function settleFormat(d) {
+  if (!Array.isArray(d.fm) || typeof d.pa !== "number") return;
+  const code = d.pc ? String(d.pc).toUpperCase() : null;
+  const places = new Set(d.fm.filter((f) => Math.abs(f.amount - d.pa) < 0.005 && (!f.currency || !code || f.currency === code)).map((f) => f.address));
+  if (places.size === 1) d.u = [...places][0];
+}
+
 async function savePiece(d, selected) {
   if (DEMO) throw new Error("local");
+  settleFormat(d);
   const main = await ensureMainList();
   const listIDs = selected.size ? [...selected] : (main ? [main.id] : []);
   const minIndex = me.items.reduce((m, it) => Math.min(m, it.si), 0);
