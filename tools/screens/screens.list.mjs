@@ -54,7 +54,7 @@ export const SCREENS = [
   { screen: "wishlist-door", title: "Wishlist, signed out (the doors)", kind: "page", signedIn: false, start: "/feed/?tab=wishes&bridge", ready: "#wDoor:not([hidden]) .way" },
   { screen: "friends", title: "Friends", kind: "page", start: "/feed/?tab=friends", ready: "#fPeople .fcard" },
   { screen: "friend-page", title: "A friend's page", kind: "page", start: visit, ready: "#vWall .card" },
-  { screen: "followers", title: "Followers and following", kind: "page", start: "/feed/?tab=followers", ready: "#flList .flrow", gap: "The names are missing on every line: friends.js followRow appends them inside its own trailing comment (found by this run on 16 Dec 2026, not fixed here)." },
+  { screen: "followers", title: "Followers and following", kind: "page", start: "/feed/?tab=followers", ready: "#flList .flrow" },
   { screen: "activity", title: "Activity", kind: "page", start: "/feed/?tab=activity", ready: "#acList .acrow" },
 
   // ---- The piece (a cartel on a big screen, a sheet from the foot on a phone).
@@ -118,7 +118,7 @@ export const SCREENS = [
     open: async (h) => { await visitPiece(1)(h); await h.click("#pieceBody .flines > .wline >> nth=1"); }, target: ALERT },
   { screen: "unwant-alert", title: "Unwant this? (a friend's piece she has too)", kind: "dialog", start: visit, ready: "#vWall .card", sites: ["friends.js#confirmUnwant"],
     open: async (h) => { await visitPiece(6)(h); await h.click("#pieceBody .flines > .wline >> nth=0"); }, target: ALERT },
-  { screen: "unfollow-alert", title: "Stop following?", kind: "dialog", start: "/feed/?tab=followers", ready: "#flList .flrow", sites: ["friends.js#standOf"], gap: "The names are missing on every line: friends.js followRow appends them inside its own trailing comment (found by this run on 16 Dec 2026, not fixed here)." ,
+  { screen: "unfollow-alert", title: "Stop following?", kind: "dialog", start: "/feed/?tab=followers", ready: "#flList .flrow", sites: ["friends.js#standOf"] ,
     open: async (h) => { await h.click("#flList .flrow .stand:not(:has(b))"); }, target: ALERT },
   { screen: "report-alert", title: "Report this piece?", kind: "dialog", start: visit, ready: "#vWall .card", sites: ["friends.js#confirmReport"],
     open: async (h) => { await visitPiece(1)(h); await h.click("#pieceBody .flines .freport"); }, target: ALERT },

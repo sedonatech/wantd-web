@@ -714,7 +714,8 @@ function followRow(p) {
   const row = el("div", "flrow");
   const open = el("button", "open"); open.type = "button";
   open.appendChild(avatar(p, 52));
-  const who = el("div", "who"); who.appendChild(el("div", "n", p.n || p.h)); const h = el("div", "h"); const at = el("bdi", null, "@" + p.h); at.dir = "ltr"; h.appendChild(at); who.appendChild(h);   // "@wtd-", never "wtd-@", in Arabic and Hebrew open.appendChild(who);
+  const who = el("div", "who"); who.appendChild(el("div", "n", p.n || p.h)); const h = el("div", "h"); const at = el("bdi", null, "@" + p.h); at.dir = "ltr"; h.appendChild(at); who.appendChild(h);   // "@wtd-", never "wtd-@", in Arabic and Hebrew
+  open.appendChild(who);
   open.addEventListener("click", () => go({ tab: "friends", u: p.h }));
   row.appendChild(open);
   const mine = follows.mine.has(p.o), hers = follows.side === 0 || follows.back.has(p.o) || follows.followers.some((x) => x.o === p.o);
