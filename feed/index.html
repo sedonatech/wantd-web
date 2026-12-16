@@ -1959,6 +1959,35 @@ function blendForHer(fresh) {
   }
   return spacingBrands(out);
 }
+/// Away half an hour or more (another tab, the computer asleep), the river
+/// comes back new, from its top; under that, nothing moves (SED-1104).
+const LONG_AWAY_MS = 30 * 60 * 1000;
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  const away = hiddenAt ? Date.now() - hiddenAt : 0;
+  hiddenAt = 0;
+  if (away >= LONG_AWAY_MS) riverAnew();
+});
+async function riverAnew() {
+  if (!river.fullLoaded || river.anew) return;
+  river.anew = true;
+  let full = null;
+  try { full = await getJSON("/feed/v2"); } catch (e) {}
+  river.anew = false;
+  if (!full) return;   // the river she has stays
+  river.items = []; river.keys = new Set(); river.counts = new Map(); river.pairs = new Set();
+  river.tailExhausted = false;
+  takeIn(full, false);
+  forYou.lists = null;   // her For you sources are asked again with it
+  riverY = 0;
+  buildStores();
+  if (search.open && search.q) { river.shown = 0; return; }   // her search stays; the river waits under it
+  if (!document.getElementById("river").hidden) window.scrollTo(0, 0);
+  // Women or Men: her side's wall is dealt anew too, and drawn when it lands.
+  if (madeFor) { side.items = []; loadSide(); return; }
+  showRiver();
+}
 /// Her pieces came in, or she signed in or out: the river is dealt again.
 function riverRefresh() {
   if (search.open && search.q) return;
@@ -3104,11 +3133,18 @@ function prettify() {
 }
 window.prettify = prettify;
 let arriving = null;
+/// Where she was in the river when she went to another screen: back on the
+/// Feed, she finds it there, the same pieces in the same order, as in the
+/// apps (wtd-louise663c, 2026-11-23, SED-1104).
+let riverY = 0;
 function show(section, animate) {
   const next = document.getElementById(section);
+  const onRiver = !document.getElementById("river").hidden;
+  if (onRiver && section !== "river") riverY = window.scrollY;
   for (const id of ["river", "store", "wishes", "friends", "follows", "activity"]) document.getElementById(id).hidden = id !== section;
   markTab(section === "wishes" || section === "follows" ? "tabWishes" : section === "friends" ? "tabFriends" : "tabFeed");
-  window.scrollTo(0, 0);
+  if (section !== "river") window.scrollTo(0, 0);
+  else if (!onRiver) window.scrollTo(0, riverY);
   if (arriving) { arriving.cancel(); arriving = null; }
   // The screen arrives in a fade (opacity alone: a transform on the section
   // would re-anchor the fixed sheets that live inside it).
