@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /board/
+Disallow: /together/
 
 Sitemap: https://wantd.sedonatech.uk/sitemap.xml
