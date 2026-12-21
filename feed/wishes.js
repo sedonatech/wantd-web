@@ -58,6 +58,45 @@ const W = words("W", {
   unreadN: (n) => `${n.toLocaleString(LOCALE)} ${n === 1 ? "new message" : "new messages"}`,
   betterTitle: "Make Wantd\nbetter.", betterLine: "What is missing, what annoyed you, what you wish it did. We read everything.", writeItHere: "Write it here",
   notThrough: "That did not go through. Check your connection and try again.", sendingDots: "Sending...",
+  // An empty tab (HomeView.emptyShelfLine).
+  noneInRange: "Nothing in this price range.", widen: "Widen the range, or clear the filter.", shelfEmpty: "Nothing here yet.", shelfHint: "Pieces you mark as yours land here.",
+  nothingIn: (n) => `Nothing in ${n} yet.`, fileHere: "Add a want, or open one you already saved and file it here.",
+  single1: "Single (1 per row)", moodboard: "Moodboard",
+  // The note that was waiting with a gift (UnwrapNoteView).
+  noteWaiting: "A note was waiting\nwith this gift.", keepIt: "Keep it", giftFrom: (n) => `From ${n}.`,
+  // A list, whole: who sees it, who keeps it, its occasion (ListManageSheet, NewListSheet).
+  forOccasion: "For an occasion", ocBaby: "A baby", ocWedding: "A wedding", ocHome: "A new home", ocElse: "Something else", addDate: "Add the date",
+  babyDue: (d) => `A baby, due ${d}.`, babyOn: "A baby is on the way.", weddingDay: (d) => `A wedding, ${d}.`, weddingOn: "A wedding is on the way.", homeDay: (d) => `A new home, ${d}.`, homeOn: "A new home is on the way.",
+  whoSees: "Who sees it", seesPublic: "Public, on your profile.", seesFriends: "Friends only: those you follow who follow you back.", seesYou: "Private, only you.", seesMembers: "Private, members only.", privateMembers: "Private. Only its members can see it.",
+  whoKeeps: "Who keeps it", yoursAlone: "Yours alone.", collaborative: "Make it collaborative", keptWith: "Kept with:", noReservations: "No member sees its reservations.", sharedBy: (n) => `Shared by ${n}.`, someMember: "a member",
+  you: "you", invited: "invited", remove: "Remove", pickPrompt: "Name or @handle", add: "Add", noMember: "No member by that name yet.",
+  leaveAsk: (n) => `Leave ${n}?`, leave: "Leave", leaveBody: "Nothing is deleted for the others. The list simply stops appearing here.",
+  // Her menu, her account (ProfileMenuSheet, ProfileEditSheet).
+  inviteFriend: "Invite a friend", inviteText: "Join Wantd, cool people's wishlist app", leaveReview: "Leave a review", secretSanta: "Secret Santa", wishlistWord: "Wishlist",
+  cleanUp: "Clean up duplicates", noDuplicates: "No duplicates found.", oneDuplicate: "One duplicate removed.", duplicatesN: (n) => `${n.toLocaleString(LOCALE)} duplicates removed.`,
+  deleteAccount: "Delete my account", deletingAccount: "Deleting...", cloudUnreached: "Could not reach iCloud. Nothing was deleted, try again in a moment.",
+  helpMe: "Help me understand.", whyLeave: "I make Wantd on my own, and I read every message. What made you leave? It helps me do better.", ratherNot: "I'd rather not say",
+  deleteAccountAsk: "Delete your account?", deleteEverything: "Delete everything", deleteAccountBody: "Your wishlist, your lists, your profile and everything your circle sees of you are removed for good. This cannot be undone.",
+  // A piece: its fields, its photo, where she saw it (EditItemSheet, ImageCropSheet, ProductDetailView).
+  brand: "Brand", optional: "Optional", store: "Store", originalLink: "Original link",
+  crop: "Crop", cropHint: "Drag the corners. Move the frame from its middle.", useCrop: "Use this crop",
+  rewantedFrom: (n) => `Rewanted from ${n}`, noLongerOn: (n) => `No longer on ${n}'s list`,
+  // What the link opens, said before it leaves (SharePreviewSheet).
+  shareStory: "Share as story", onlyListVisible: (n) => `Only ${n} is visible from this link.`, listStaysPrivate: "This list is private: the link shares your profile, without it.",
+  profileFromLink: "This link shares your profile and its public lists.", wholeProfile: "Share my whole profile instead", onlyListInstead: (n) => `Share only ${n} instead`,
+  // Secret Santa (SantaHubView, SantaSetupSheet, SantaRevealView).
+  santaTitle: "Secret Santa.", santaWaiting: "Your Secret Santa name is waiting.", santaSee: " See who you spoil.",
+  santaRule: "One name each, drawn in private. Nobody learns who has whom, the organizer included.", santaNone: "No draw yet. Gather your circle and let the names fall.", santaStart: "Start a Secret Santa",
+  santaCircle: "Your circle", santaWho: "See who you spoil", santaOfYou: (n) => `${n.toLocaleString(LOCALE)} of you`, santaAround: (a) => `around ${a} each`, santaFor: (d) => `for ${d}`,
+  santaLinks: "One personal link per guest. Send each their own; opening it shows their name.", santaAgain: "Draw again", santaDrawing: "Drawing…",
+  santaAgainAsk: "Draw the names again?", santaAgainBody: "Everyone gets a new name. The old ones stop counting.", santaDeleteAsk: "Delete this circle?", santaDeleteBody: "The draw is forgotten for everyone. Nobody is told.",
+  santaUnsent: (n) => `Wantd could not write to ${n}.`, santaUnsentBody: "Check the address. Everyone else has their name.",
+  santaSetupRule: "Everyone draws one name, in private. Nobody learns who has whom, you included.", santaNamePrompt: "Christmas 2026", santaTheCircle: "The circle", santaYou: "You",
+  santaMemberOrEmail: "A member or an email", santaByEmail: "by email", santaFirstName: "First name", santaAddEmail: (e) => `Add ${e} by email`, santaNoMember: "No member by that name. Anyone else joins by email.", santaAlready: (e) => `${e} is already in.`,
+  santaJoin: "A member joins by their handle and finds their name in Wantd. Anyone else, by email: Wantd writes them their name.",
+  santaBudget: "Budget", santaBudgetHint: "A budget everyone keeps to, if you want one.", santaSetDay: "Set the day you exchange", santaNoDay: "No day after all", santaDraw: "Draw the names",
+  santaThisYear: "This year, you spoil", santaAroundLine: (a) => `Keep it around ${a}.`, santaForLine: (d) => `For ${d}.`, santaHush: "Not a word to anyone.", santaOpenList: "Open their list", santaLater: "Later", santaKeep: "Keep it to yourself",
+  santaStarted: (n) => `${n} started this Secret Santa. Not part of it?`, santaLeaveIt: "Leave it.", santaLeaveAsk: "Leave this Secret Santa?", santaLeaveBody: "Whoever drew your name gets another one. Nobody else is told.", santaOrganizer: "the organizer",
 });
 
 const FOUNDER = "_e4a756c55355bc6245fe776aede18bbb";
@@ -77,6 +116,7 @@ const me = {
   asking: false,
   items: [],           // index-shaped pieces, with si (sortIndex), st (status), rb (reservedBy), note, _tag
   extras: {},          // listID -> the co-members' pieces of a list kept with others (WishlistStore.sharedListExtras)
+  santa: [],           // the Secret Santas she is in: { group, name, round, budget, currency, eventDate, drawnBy, count }
   pledges: [],         // promises made on her list (SED-611): { recordName, token, fromName, amount, currencyCode, status }
   loaded: false, loading: false, error: null,
   fromSnapshot: false, // what shows is her last Wishlist kept here, the fresh one is on its way
@@ -84,7 +124,7 @@ const me = {
   listID: null,        // null = All
   shelf: false,        // the Granted shelf
   sort: "manual",
-  perRow: 5,
+  view: "grid",        // grid, single or moodboard (WishView)
   budget: null,        // [low, high] in the viewer's money
 };
 let wall = null;
@@ -125,7 +165,7 @@ function listFromRecord(r) {
     id: v(r, "listUUID"), name: v(r, "name") || "", isMain: v(r, "isMain") === 1, isPrivate: v(r, "isPrivate") === 1,
     // Friends only (SED-985): a private list her friends (mutual follows) see.
     friendsOnly: v(r, "isPrivate") === 1 && v(r, "friendsOnly") === 1,
-    memberIDs: v(r, "memberIDs") || [], memberSince: v(r, "memberSince") || [], creatorID: v(r, "ownerID"), createdAt: v(r, "createdAt") || 0, recordName: r.recordName, _tag: r.recordChangeTag,
+    memberIDs: v(r, "memberIDs") || [], memberSince: v(r, "memberSince") || [], occasion: v(r, "occasion") || null, eventDate: v(r, "eventDate") || null, creatorID: v(r, "ownerID"), createdAt: v(r, "createdAt") || 0, recordName: r.recordName, _tag: r.recordChangeTag,
   };
 }
 
@@ -325,6 +365,8 @@ async function load() {
     me.loaded = true;
     me.fromSnapshot = false;
     keepSnapshot();
+    if (!DEMO) for (const l of me.lists.filter((x) => !isShared(x) && x.memberIDs.length)) readMemberWords(l).catch((e) => console.log("members' words", e));
+    if (!DEMO) santaRefresh();
     chatRefresh();
   } catch (e) {
     console.log("wishes load failed", e);
@@ -538,16 +580,18 @@ function paint() {
     const b = tab(l.name, active, { locked: l.isPrivate, shared: l.memberIDs.length > 0 });
     b.addEventListener("click", () => { me.shelf = false; me.listID = l.id; paintWall(); paintTabs(); });
     tabs.appendChild(b);
-    if (active && l.creatorID === me.id && !DEMO) { const e = el("button", "wedit", W.edit); e.type = "button"; e.addEventListener("click", () => openListSheet(l)); tabs.appendChild(e); }
+    if (active && !DEMO) { const e = el("button", "wedit", W.edit); e.type = "button"; e.addEventListener("click", () => openListSheet(l)); tabs.appendChild(e); }
   }
   // What the list in view would cost (SED-916): hers and, on a visit, anyone's.
   if (me.shelf) $("wTotal").hidden = true; else paintTotal($("wTotal"), shown());
+  const kept = !me.shelf && me.listID ? occasionLine(me.lists.find((x) => x.id === me.listID)) : "";
+  $("wOccasion").textContent = kept; $("wOccasion").hidden = !kept;
   if (me.items.some(isHad)) { const g = tab(W.granted, me.shelf); g.addEventListener("click", () => { me.shelf = true; me.listID = null; paintWall(); paintTabs(); }); tabs.appendChild(g); }
   if (!DEMO) { const plus = el("button", "wplus"); plus.type = "button"; plus.setAttribute("aria-label", W.newList); plus.innerHTML = '<svg viewBox="0 0 12 12"><path d="M6 1.5v9M1.5 6h9"/></svg>'; plus.addEventListener("click", () => openListSheet(null)); tabs.appendChild(plus); }
   // Sort, filter, grid.
   $("wSortValue").textContent = me.sort === "manual" ? "" : { recent: W.sortNewest, oldest: W.sortOldest, priceAsc: W.sortPriceUp, priceDesc: W.sortPriceDown }[me.sort];
   $("wFilterValue").textContent = me.budget ? "· " + W.on : "";
-  $("wGrid").closest(".gridsel").hidden = !REGULAR.matches;
+  viewsInto($("wGrid"), me.view);
   $("wAdd").hidden = DEMO;
   // The promise line (SED-611), museum grammar: one sentence, the act underlined.
   const pl = $("wPledges"); pl.innerHTML = "";
@@ -556,6 +600,13 @@ function paint() {
     b.appendChild(document.createTextNode(W.offersYou(p.fromName, money(p.amount, p.currencyCode))));
     b.appendChild(el("span", "act", W.choosePiece));
     b.addEventListener("click", () => openPledgeChoose(p));
+    pl.appendChild(b);
+  }
+  // A name waiting (SED-603): called out until she has seen it.
+  for (const d of me.santa.filter((x) => santaSeen(x.group) < x.round)) {
+    const b = el("button", "wpledge"); b.type = "button";
+    b.append(W.santaWaiting, el("span", "act", W.santaSee));
+    b.addEventListener("click", () => openSanta(d.group));
     pl.appendChild(b);
   }
   pl.hidden = !pl.childElementCount;
@@ -655,7 +706,7 @@ async function movePiece(draggedID, targetID) {
 /// The gesture: on a computer the card is dragged; on a phone a long press
 /// lifts it, then it follows the finger. Only in her own order.
 function wireReorder(host) {
-  if (DEMO || me.sort !== "manual" || me.shelf) return;
+  if (DEMO || me.sort !== "manual" || me.shelf || me.view === "moodboard") return;
   const cards = [...host.querySelectorAll(".card")].filter((c) => me.items.some((x) => x.id === c.dataset.id && x.o === me.id));
   for (const c of cards) {
     c.draggable = true;
@@ -691,62 +742,76 @@ function wireReorder(host) {
 /// SED-786): the list she has open, whoever it is shown to (she picks each
 /// piece, and only pictures leave), or all that her page shows. What she
 /// already has is no longer wanted. In her own order, her stars first.
-function carouselItems() {
-  const open = me.listID && me.lists.find((x) => x.id === me.listID && !x.isMain);
+function carouselItems(whole) {
+  const open = !whole && me.listID && me.lists.find((x) => x.id === me.listID && !x.isMain);
   const seen = new Set(me.lists.filter((x) => !x.isPrivate).map((x) => x.id));
   return me.items
     .filter((it) => !isHad(it) && hasPhoto(it) && (open ? (it.l || []).includes(open.id) : DEMO || (it.l || []).some((id) => seen.has(id))))
     .sort((a, b) => (b.mw ? 1 : 0) - (a.mw ? 1 : 0) || a.si - b.si || b.at - a.at);
 }
-/// Share: her link, or her pieces as pictures for TikTok and Instagram.
+/// Share (SharePreviewSheet): what the link opens, seen and said before it
+/// leaves, then her page as a story, as pictures, or its link. The list she
+/// has open travels alone, or her whole profile instead; an "Only me" list
+/// never travels.
 function askShare() {
-  if (!(me.profile && me.profile.h)) return;
-  if (!carouselItems().length) { shareMine(); return; }
-  openSheet((panel) => {
-    panel.classList.add("ask");
-    const box = el("div", "wask");
-    box.appendChild(quietLine(W.shareLink, () => { closeSheet(); shareMine(); }));
-    box.appendChild(quietLine(W.shareCarousel, openCarousel));
-    panel.appendChild(box);
-  });
-}
-/// Read the first time she asks for it.
-function openCarousel() {
-  const show = () => openSheet((panel) => window.WantdCarousel.build(panel, carouselItems(), me.profile.h.toLowerCase(), { el, W, bar }));
-  if (window.WantdCarousel) { show(); return; }
-  const s = document.createElement("script");
-  s.src = "/feed/carousel.js?v=1"; s.onload = show; s.onerror = () => { s.remove(); closeSheet(); };
-  document.head.appendChild(s);
-}
-/// Her wishlist, passed on as the app does (SharePreviewSheet): the link of
-/// her page, or of the list on screen when it is not the main one and not
-/// "Only me". A "Friends only" list travels on its own link too (SED-985):
-/// it opens to her friends, and says it is private to anyone else; the
-/// line under the button says so before she sends it further.
-async function shareMine() {
   const h = me.profile && me.profile.h;
   if (!h) return;
-  const l = me.listID && me.lists.find((x) => x.id === me.listID && !x.isMain && (!x.isPrivate || x.friendsOnly));
+  const open = me.listID && me.lists.find((x) => x.id === me.listID && !x.isMain) || null;
+  const travels = open && (!open.isPrivate || open.friendsOnly) ? open : null;
+  const shows = new Set(me.lists.filter((x) => !x.isPrivate).map((x) => x.id));
+  let whole = false;
+  openSheet((panel) => {
+    panel.classList.add("share");
+    const view = el("div", "shview"), foot = el("div", "shfoot"); panel.append(view, foot);
+    const draw = () => {
+      const list = whole ? null : travels;
+      const pieces = me.items.filter((it) => list ? (it.l || []).includes(list.id) : DEMO || (it.l || []).some((id) => shows.has(id)))
+        .sort((a, b) => (b.mw ? 1 : 0) - (a.mw ? 1 : 0) || a.si - b.si || b.at - a.at);
+      const wants = pieces.filter((it) => !isHad(it));
+      view.innerHTML = "";
+      const top = el("div", "shtop"), who = el("div");
+      top.append(avatarNode({ n: me.profile.n, h, e: me.profile.emoji, avatarURL: me.profile.avatarURL }, 40), who);
+      who.append(el("b", null, me.profile.n || h), el("i", null, "@" + h)); view.appendChild(top);
+      if (list) view.appendChild(el("h2", "shlist", list.name));
+      if (list && occasionLine(list)) view.appendChild(el("p", "wocline", occasionLine(list)));
+      const total = el("p", "wtotal"); view.appendChild(total); paintTotal(total, wants);
+      if (wants.length) { const host = el("div", "wall"); view.appendChild(host); makeWallWith(host, REGULAR.matches ? 3 : 2).add(wants.slice(0, 24), { star: true }); host.inert = true; }
+      else view.appendChild(el("p", "state serif", W.nothingHere));
+      foot.innerHTML = "";
+      const note = el("p", "shnote", list && list.friendsOnly ? W.friendsLink(list.name) : list ? W.onlyListVisible(list.name) : open && !travels ? W.listStaysPrivate : W.profileFromLink);
+      note.setAttribute("role", "status"); foot.appendChild(note);
+      const story = bar(W.shareStory, () => fromCarousel((C) => C.story(story, pieces.filter(hasPhoto), { name: me.profile.n || h, handle: h.toLowerCase(), wants: W.wantsN(pieces.length) }))); foot.appendChild(story);
+      const pictures = carouselItems(whole);
+      if (pictures.length) { const c = bar(W.shareCarousel, () => openCarousel(whole)); c.classList.add("glass"); foot.appendChild(c); }
+      const link = bar(W.shareLink, async () => { if (await shareMine(list)) { link.textContent = W.copied; setTimeout(() => { link.textContent = W.shareLink; }, 1800); } }); link.classList.add("glass"); foot.appendChild(link);
+      if (travels) { const other = quietLine(whole ? W.onlyListInstead(travels.name) : W.wholeProfile, () => { whole = !whole; draw(); }, true); other.classList.add("shother"); foot.appendChild(other); }
+    };
+    draw();
+  });
+}
+/// The pictures' own file, read the first time she asks for one.
+function fromCarousel(then) {
+  if (window.WantdCarousel) { then(window.WantdCarousel); return; }
+  const s = document.createElement("script");
+  s.src = "/feed/carousel.js?v=2"; s.onload = () => then(window.WantdCarousel); s.onerror = () => { s.remove(); closeSheet(); };
+  document.head.appendChild(s);
+}
+function openCarousel(whole) {
+  const show = () => openSheet((panel) => window.WantdCarousel.build(panel, carouselItems(whole), me.profile.h.toLowerCase(), { el, W, bar }));
+  fromCarousel(show);
+}
+/// Her wishlist, passed on as the app does: the link of her page, or of the
+/// one list. True when the link was copied rather than handed to the system.
+async function shareMine(l) {
+  const h = me.profile && me.profile.h;
+  if (!h) return false;
   const url = "https://wantd.sedonatech.uk/@" + h.toLowerCase() + (l ? "?list=" + String(l.id).toLowerCase() : "");
-  const name = (me.profile && me.profile.n) || h;
-  const friendsLine = l && l.isPrivate ? W.friendsLink(l.name) : "";
-  const c = $("wCopied");
-  const say = (first) => {
-    c.innerHTML = "";
-    if (first) c.appendChild(el("span", null, first));
-    if (friendsLine) c.appendChild(el("span", "wcopiedline", friendsLine));
-    if (!c.childElementCount) return;
-    c.classList.toggle("two", !!friendsLine);
-    c.hidden = false;
-    clearTimeout(shareMine.t); shareMine.t = setTimeout(() => { c.hidden = true; }, friendsLine ? 3200 : 1800);
-  };
   if (navigator.share && matchMedia("(pointer: coarse)").matches) {
-    try { await navigator.share({ title: W.shareTitle(name), text: W.shareText, url }); } catch (e) {}
-    say("");
-    return;
+    try { await navigator.share({ title: W.shareTitle((me.profile && me.profile.n) || h), text: W.shareText, url }); } catch (e) {}
+    return false;
   }
-  try { await navigator.clipboard.writeText(url); } catch (e) { return; }
-  say(W.copied);
+  try { await navigator.clipboard.writeText(url); } catch (e) { return false; }
+  return true;
 }
 let wallKey = "";
 function paintWall() {
@@ -754,24 +819,53 @@ function paintWall() {
   const list = shown();
   // The same picture as last time stays as it is: no card is torn down to
   // be rebuilt (every photo would blink on each return to the tab).
-  const key = JSON.stringify([me.loading && !me.loaded, me.error || "", me.shelf, me.listID, REGULAR.matches && me.perRow,
+  const key = JSON.stringify([me.loading && !me.loaded, me.error || "", me.shelf, me.listID, me.view, viewColumns(me.view), !!me.budget,
     list.map((it) => [it.id, it.st, it.n, it.pt, it.i, it.ia, it.rb, it.note ? 1 : 0, it.gift ? 1 : 0, it.l, wantedCount(it)])]);
   if (key === wallKey && host.childElementCount) return;
   wallKey = key;
-  host.innerHTML = ""; wall = makeWall(host);
-  if (REGULAR.matches) { wall.count = me.perRow; wall.reset(); for (let i = 0; i < 0; i++); }
-  // makeWall deals by columnsNow(); the chosen density overrides it on a wide screen.
-  if (REGULAR.matches && me.perRow !== wall.cols.length) { host.innerHTML = ""; wall = makeWallWith(host, me.perRow); }
+  host.classList.toggle("single", me.view === "single" && !REGULAR.matches); host.classList.toggle("mood", me.view === "moodboard");
+  wall = makeWallWith(host, viewColumns(me.view));
   if (me.loading && !me.loaded) { state.hidden = false; state.className = "state"; state.innerHTML = '<div class="spin"></div>' + W.onTheirWay; host.hidden = true; return; }
   if (me.error) { state.hidden = false; state.className = "state serif"; state.textContent = me.error; host.hidden = true; return; }
   if (!list.length) {
-    state.hidden = false; state.className = "state serif";
-    state.textContent = me.items.length ? W.nothingHere : W.firstWant;
-    host.hidden = true; return;
+    state.hidden = false; host.hidden = true;
+    if (!me.items.length) { state.className = "state serif"; state.textContent = W.firstWant; return; }
+    // What an empty tab says: a price filter hiding everything is a
+    // different sentence from an empty shelf (HomeView.emptyShelfLine).
+    const open = me.lists.find((x) => x.id === me.listID);
+    state.className = "state shelf"; state.textContent = "";
+    state.append(el("b", null, me.budget ? W.noneInRange : me.shelf ? W.shelfEmpty : open ? W.nothingIn(open.name) : W.nothingHere),
+      el("span", null, me.budget ? W.widen : me.shelf ? W.shelfHint : W.fileHere));
+    return;
   }
   state.hidden = true; host.hidden = false;
+  if (me.view === "moodboard") { moodWall(wall, list); return; }
   wall.add(list, { counts: wantedCount, own: true, star: true });
   wireReorder(host);
+}
+/// The three ways to look at a list (WishView): a grid, one wide (a phone) or
+/// four a row (a wide screen), and the moodboard, photos alone.
+const viewColumns = (view) => view === "moodboard" ? (REGULAR.matches ? 5 : 2) : view === "single" ? (REGULAR.matches ? 4 : 1) : (REGULAR.matches ? 5 : 2);
+function viewsInto(select, view) {
+  const wide = String(REGULAR.matches);
+  if (select.dataset.wide !== wide) {
+    select.dataset.wide = wide; select.innerHTML = "";
+    for (const [k, label] of [["grid", REGULAR.matches ? W.grid5 : W.grid2], ["single", REGULAR.matches ? W.grid4 : W.single1], ["moodboard", W.moodboard]]) { const o = el("option", null, label); o.value = k; select.appendChild(o); }
+  }
+  select.value = view;
+}
+/// Pictures only, dealt one after the other, each at its own shape within
+/// the app's bounds (MoodboardCell).
+function moodWall(wall, list) {
+  list.filter(hasPhoto).forEach((it, i) => {
+    const b = el("button", "moodcell"); b.type = "button"; b.dataset.id = it.id; b.setAttribute("aria-label", it.n || "");
+    b.style.aspectRatio = String(1 / ratioOf(it));
+    photoInto(b, it);
+    const img = b.querySelector("img");
+    if (img) img.addEventListener("load", () => { b.style.aspectRatio = String(Math.max(0.55, Math.min(1.6, img.naturalWidth / img.naturalHeight || 1))); });
+    b.addEventListener("click", () => openPiece(it));
+    wall.cols[i % wall.cols.length].appendChild(b);
+  });
 }
 function makeWallWith(host, n) {
   const w = makeWall(host);
@@ -833,7 +927,7 @@ function openSheet(build, { close = true } = {}) {
   closeSheet(true, following);
   const root = $("wSheet"), panel = $("wSheetPanel");
   panel.innerHTML = '<div class="grab"></div>';
-  panel.classList.remove("budget", "sided", "chat", "better", "ask", "carousel"); root.classList.remove("budget");
+  panel.classList.remove("budget", "sided", "chat", "better", "ask", "carousel", "share", "santa", "santaname"); root.classList.remove("budget");
   panel.style.bottom = ""; chat.paint = null;
   build(panel);
   if (close) {
@@ -903,10 +997,18 @@ function textInput(value, placeholder, opts) {
 function currencySelect(value) {
   const s = el("select");
   const none = el("option", null, W.select); none.value = ""; s.appendChild(none);
-  for (const c of CURRENCIES) { const o = el("option", null, c); o.value = c; s.appendChild(o); }
-  if (value && !CURRENCIES.includes(value)) { const o = el("option", null, value); o.value = value; s.appendChild(o); }
+  // Every money in the world, her usual ones first, as the app's wheel.
+  for (const c of currencyChoices(value)) { const o = el("option", null, c.code + " · " + c.name); o.value = c.code; s.appendChild(o); }
   s.value = value || "";
   return s;
+}
+/// The money's code alone while the menu is shut, its name inside it.
+function codeOver(select) {
+  const box = el("label", "wcurbox"), code = el("span", null, "");
+  const say = () => { code.textContent = select.value || W.select; code.classList.toggle("none", !select.value); };
+  select.addEventListener("change", say); say();
+  box.append(code, select);
+  return box;
 }
 function bar(title, onClick) { const b = el("button", "wbar", title); b.type = "button"; b.addEventListener("click", onClick); return b; }
 function quietLine(title, onClick, soft) { const b = el("button", "wline" + (soft ? " soft" : ""), title); b.type = "button"; b.addEventListener("click", onClick); return b; }
@@ -934,22 +1036,45 @@ function editableCard(draft, opts) {
       const url = URL.createObjectURL(blob);
       let img = photo.querySelector("img");
       if (!img) { img = el("img"); img.alt = ""; photo.appendChild(img); }
-      img.onerror = null; img.src = url;
+      img.onerror = null; img.src = url; framed();
       card.querySelectorAll(".wthumb").forEach((x) => x.classList.remove("on"));
     } catch (e) { console.log("photo", e); }
   });
+  // Cut to the piece alone (ImageCropSheet): the frame is hers to draw.
+  const cropWord = quietLine(W.crop, async () => {
+    cropWord.disabled = true;
+    let source = null;
+    try { source = draft.photo ? await createImageBitmap(draft.photo) : await readablePhoto(draft); } catch (e) {}
+    cropWord.disabled = false;
+    // A shop that does not let its photo be read: there is nothing to cut.
+    if (!source) { cropWord.hidden = true; return; }
+    cropInto(card, photo, source, (blob) => {
+      draft.photo = blob; draft.picked = false;
+      const url = URL.createObjectURL(blob); let img = photo.querySelector("img");
+      if (!img) { img = el("img"); img.alt = ""; photo.appendChild(img); }
+      img.onerror = null; img.src = url;
+      card.querySelectorAll(".wthumb").forEach((x) => x.classList.remove("on"));
+    });
+  });
+  const framed = () => { cropWord.hidden = !photo.querySelector("img"); };
+  framed();
   pick.addEventListener("click", () => file.click());
-  card.appendChild(pick); card.appendChild(file);
+  const photoActs = el("div", "wphotoacts"); photoActs.append(pick, cropWord); card.append(photoActs, file);
+  const whole = !!(opts && opts.whole);   // Edit: every field of the piece (EditItemSheet)
   const fields = el("div", "wfields");
   const name = textInput(draft.n, W.namePrompt, { multiline: true });
-  const store = textInput(draft.s || draft.b || "", W.storePrompt, { caps: "words" });
+  const brand = textInput(draft.b || "", W.optional, { caps: "words" });
+  const store = textInput(whole ? draft.s || "" : draft.s || draft.b || "", W.storePrompt, { caps: "words" });
+  const link = textInput(draft.u || "", "https://…", { type: "url", caps: "none" });
   const amount = textInput(typeof draft.pa === "number" ? String(draft.pa) : "", "0", { type: "text" }); amount.inputMode = "decimal";
   const cur = currencySelect(draft.pc || "");
   const note = textInput(draft.note || "", W.notePrompt);
   fields.appendChild(labeled(W.productName, name));
-  fields.appendChild(labeled(W.storeOrBrand, store));
-  const row = el("div", "wrow"); row.appendChild(labeled(W.amount, amount)); row.appendChild(labeled(W.currency, cur)); fields.appendChild(row);
+  if (whole) { const names = el("div", "wrow even"); names.append(labeled(W.brand, brand), labeled(W.store, store)); fields.appendChild(names); }
+  else fields.appendChild(labeled(W.storeOrBrand, store));
+  const row = el("div", "wrow"); row.appendChild(labeled(W.amount, amount)); row.appendChild(labeled(W.currency, codeOver(cur))); fields.appendChild(row);
   fields.appendChild(labeled(W.note, note));
+  if (whole) fields.appendChild(labeled(W.originalLink, link));
   card.appendChild(fields);
   // Other pictures the page offered, one tap to choose.
   if (draft.ic && draft.ic.length > 1) {
@@ -958,7 +1083,7 @@ function editableCard(draft, opts) {
       const b = el("button", "wthumb" + (u === draft.i ? " on" : "")); b.type = "button";
       const im = el("img"); im.src = u; im.alt = ""; im.referrerPolicy = "no-referrer"; im.loading = "lazy"; im.onerror = () => b.remove();
       b.appendChild(im);
-      b.addEventListener("click", () => { draft.i = u; draft.picked = true; strip.querySelectorAll(".wthumb").forEach((x) => x.classList.toggle("on", x === b)); const big = photo.querySelector("img"); if (big) big.src = u; });
+      b.addEventListener("click", () => { draft.i = u; draft.picked = true; draft.photo = null; cropWord.hidden = false; strip.querySelectorAll(".wthumb").forEach((x) => x.classList.toggle("on", x === b)); const big = photo.querySelector("img"); if (big) big.src = u; });
       strip.appendChild(b);
     }
     card.appendChild(strip);
@@ -967,9 +1092,76 @@ function editableCard(draft, opts) {
   card.read = () => {
     const a = amount.value.trim().replace(",", ".").replace(/[^\d.]/g, "");
     const pa = a ? Number(a) : NaN;
-    return { n: name.value.trim(), s: store.value.trim(), pa: Number.isFinite(pa) && a ? pa : null, pc: cur.value || null, note: note.value.trim(), i: draft.i, ic: draft.ic || [], picked: !!draft.picked, photo: draft.photo || null };
+    return { n: name.value.trim(), s: store.value.trim(), pa: Number.isFinite(pa) && a ? pa : null, pc: cur.value || null, note: note.value.trim(), i: draft.i, ic: draft.ic || [], picked: !!draft.picked, photo: draft.photo || null,
+      b: whole ? brand.value.trim() : undefined, u: whole ? link.value.trim() : undefined };
   };
   return card;
+}
+
+/// A piece's photo as pixels: the shop's own when it lets a page read it, else
+/// the one this very site hands for the piece's link (as the carousel does).
+async function readablePhoto(it) {
+  const own = it.id ? "/i/" + String(it.id).toLowerCase() + "/photo.jpg" : null;
+  const urls = it.picked && it.i ? [it.i] : photoSources(it).filter((u) => !u.startsWith(WORKER + "/photo/")).slice(0, 1).concat(own || []);
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
+      const blob = r.ok ? await r.blob() : null;
+      if (blob && /^image\//.test(blob.type || "image/")) { const img = await createImageBitmap(blob); if (img.width > 40 && img.height > 40) return img; }
+    } catch (e) {}
+  }
+  return null;
+}
+/// The crop, in place of the card while she draws it: corners resize the
+/// frame, its middle moves it, no ratio is imposed.
+function cropInto(card, photo, source, onDone) {
+  const box = el("div", "wcrop"), stage = el("div", "wcropstage");
+  box.append(el("h3", "wcroptitle", W.crop), el("p", "wsub", W.cropHint), stage);
+  const c = document.createElement("canvas");
+  const shrink = Math.min(1, 1280 / Math.max(source.width, source.height));
+  c.width = Math.max(1, Math.round(source.width * shrink)); c.height = Math.max(1, Math.round(source.height * shrink));
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = "high"; g.drawImage(source, 0, 0, c.width, c.height);
+  stage.appendChild(c); stage.style.aspectRatio = c.width + " / " + c.height; stage.style.setProperty("--ar", String(c.width / c.height));
+  // In shares of the photo, so a turned phone keeps her frame.
+  let r = { x: 0, y: 0, w: 1, h: 1 };
+  const frame = el("div", "wcropframe"), shade = el("div", "wcropshade"), hole = el("i"); shade.appendChild(hole); stage.append(shade, frame);
+  const place = () => { for (const n of [frame, hole]) { n.style.left = r.x * 100 + "%"; n.style.top = r.y * 100 + "%"; n.style.width = r.w * 100 + "%"; n.style.height = r.h * 100 + "%"; } };
+  const clampTo = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+  const drag = (node, move) => node.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const at = [e.clientX, e.clientY], base = Object.assign({}, r), size = stage.getBoundingClientRect();
+    const least = [Math.min(1, 56 / size.width), Math.min(1, 56 / size.height)];
+    const go = (m) => { r = move(base, (m.clientX - at[0]) / size.width, (m.clientY - at[1]) / size.height, least); place(); };
+    const end = () => { node.removeEventListener("pointermove", go); node.removeEventListener("pointerup", end); node.removeEventListener("pointercancel", end); };
+    node.setPointerCapture(e.pointerId);
+    node.addEventListener("pointermove", go); node.addEventListener("pointerup", end); node.addEventListener("pointercancel", end);
+  });
+  drag(frame, (b, dx, dy) => ({ x: clampTo(b.x + dx, 0, 1 - b.w), y: clampTo(b.y + dy, 0, 1 - b.h), w: b.w, h: b.h }));
+  for (const [cls, left, top] of [["tl", 1, 1], ["tr", 0, 1], ["bl", 1, 0], ["br", 0, 0]]) {
+    const dot = el("span", "wcropdot " + cls); frame.appendChild(dot);
+    drag(dot, (b, dx, dy, least) => {
+      let x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h;
+      if (left) x0 = clampTo(x0 + dx, 0, x1 - least[0]); else x1 = clampTo(x1 + dx, x0 + least[0], 1);
+      if (top) y0 = clampTo(y0 + dy, 0, y1 - least[1]); else y1 = clampTo(y1 + dy, y0 + least[1], 1);
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    });
+  }
+  place();
+  const panel = $("wSheetPanel"), foot = panel.querySelector(".wfoot"), body = card;
+  const leave = () => { box.remove(); body.hidden = false; if (foot) foot.hidden = false; };
+  const acts = el("div", "wcropacts");
+  acts.append(quietLine(W.cancel, leave, true), bar(W.useCrop, async () => {
+    const x = Math.round(r.x * c.width), y = Math.round(r.y * c.height), w = Math.max(1, Math.round(r.w * c.width)), h = Math.max(1, Math.round(r.h * c.height));
+    if (w <= 8 || h <= 8) { leave(); return; }
+    const out = document.createElement("canvas"); out.width = w; out.height = h; out.getContext("2d").drawImage(c, x, y, w, h, 0, 0, w, h);
+    const blob = await new Promise((done) => out.toBlob(done, "image/jpeg", 0.88));
+    if (blob) onDone(blob);
+    leave();
+  }));
+  box.appendChild(acts);
+  body.hidden = true; if (foot) foot.hidden = true;
+  body.insertAdjacentElement("afterend", box);
+  panel.scrollTop = 0;
 }
 
 /// A picture read from a file, drawn no larger than `max` on its long side,
@@ -1280,23 +1472,30 @@ async function saveList(d, existing) {
     friendsOnly: f(d.isPrivate && d.friendsOnly ? 1 : null, "INT64"),
     createdAt: f(existing ? existing.createdAt : Date.now(), "TIMESTAMP"),
   };
+  // Said only by who changes them: an older sheet's rename leaves them be.
+  const occasion = d.occasion !== undefined ? d.occasion || null : existing ? existing.occasion || null : null;
+  const eventDate = !occasion ? null : d.eventDate !== undefined ? d.eventDate || null : existing ? existing.eventDate || null : null;
+  const memberIDs = d.memberIDs || (existing ? existing.memberIDs : []), memberSince = d.memberSince || (existing ? existing.memberSince : []) || [];
+  if (d.occasion !== undefined || !existing) { fields.occasion = f(occasion, "STRING"); fields.eventDate = f(eventDate, "TIMESTAMP"); }
+  if (d.memberIDs || !existing) { fields.memberIDs = f(memberIDs.length ? memberIDs : null, "STRING_LIST"); fields.memberSince = f(memberSince.length ? memberSince.slice().sort() : null, "STRING_LIST"); }
   const opens = existing && !!existing.isPrivate !== !!d.isPrivate;
   let l;
   if (viaBridge()) {
     // The bridge writes the whole list: what this sheet does not touch
     // travels as it was (members, their dates, the occasion and its day).
     const since = {};
-    for (const e of (existing && existing.memberSince) || []) { const i = String(e).indexOf("|"); if (i > 0) since[String(e).slice(0, i)] = Number(String(e).slice(i + 1)) * 1000; }
+    for (const e of memberSince) { const i = String(e).indexOf("|"); if (i > 0) since[String(e).slice(0, i)] = Number(String(e).slice(i + 1)) * 1000; }
     l = await Bridge().saveList(id, { name: d.name, isMain: !!d.isMain, isPrivate: !!d.isPrivate, friendsOnly: !!(d.isPrivate && d.friendsOnly),
-      createdAt: existing ? existing.createdAt : Date.now(), memberIDs: existing ? existing.memberIDs : [], memberSince: since,
-      occasion: existing ? existing.occasion || null : null, eventDate: existing ? existing.eventDate || null : null });
+      createdAt: existing ? existing.createdAt : Date.now(), memberIDs, memberSince: since, occasion, eventDate });
     // The bridge re-stamps her wants on a list that opened or closed (putList).
   } else {
+    if (!existing) for (const k of Object.keys(fields)) if (fields[k].value === null) delete fields[k];
     const rec = { recordType: "List", recordName: existing ? existing.recordName : `list-${me.id}-${id}`, fields };
     if (existing) rec.recordChangeTag = existing._tag;
     const res = await db().saveRecords([rec]);
     if (res.hasErrors) throw new Error(res.errors.map((e) => e.ckErrorCode + " " + (e.reason || "")).join(", "));
-    l = listFromRecord(res.records[0]);
+    // What was not said again stands as it was, whatever the answer carries.
+    l = Object.assign(listFromRecord(res.records[0]), { memberIDs, memberSince, occasion, eventDate });
   }
   const i = me.lists.findIndex((x) => x.id === l.id);
   if (i >= 0) me.lists[i] = Object.assign(me.lists[i], l); else me.lists.push(l);
@@ -1322,11 +1521,16 @@ async function restampPieces(listID) {
 async function updatePiece(it, read) {
   const fields = {
     name: f(read.n.slice(0, 300), "STRING"),
-    imageURLString: f(read.i || null, "STRING"),
+    imageURLString: f(read.photo ? null : read.i || null, "STRING"),
   };
-  // The shop as she left it: the field shows the brand when a piece has no
-  // shop, and that brand is not written back as its shop.
-  if (read.s && read.s !== (it.s || it.b || "")) fields.store = f(read.s, "STRING");
+  // Her own picture, chosen or cut here, goes with the piece (its shop photo
+  // no longer describes it).
+  if (read.photo && !viaBridge()) { fields.imageAsset = { value: read.photo }; fields.ownPhoto = f(1, "INT64"); }
+  // Shop, brand and link as she left them; an emptied one keeps its word, as
+  // on the iPhone.
+  if (read.s && read.s !== (it.s || "")) fields.store = f(read.s, "STRING");
+  if (read.b && read.b !== (it.b || "")) fields.brand = f(read.b, "STRING");
+  if (read.u && read.u !== (it.u || "")) fields.urlString = f(read.u, "STRING");
   // The price only when she changed it: "the shop's own wording is kept"
   // (HomeView), so a price kept as words, or an amount without a currency,
   // survives a rename.
@@ -1340,7 +1544,7 @@ async function updatePiece(it, read) {
     } else { fields.priceAmount = f(null, "DOUBLE"); fields.priceCurrency = f(null, "STRING"); fields.priceText = f(null, "STRING"); }
   }
   // A shop photo chosen over her own: the piece stops claiming an own photo.
-  if (it.op === 1 && read.picked) fields.ownPhoto = f(0, "INT64");
+  if (it.op === 1 && read.picked && !read.photo) fields.ownPhoto = f(0, "INT64");
   if (read.note) fields.personalNote = f(read.note, "STRING"); else if (it.note) fields.personalNote = f(null, "STRING");
   let fresh;
   if (viaBridge()) {
@@ -1350,13 +1554,17 @@ async function updatePiece(it, read) {
     for (const k of Object.keys(fields)) changes[k] = fields[k].value;
     if ("priceAmount" in changes && changes.priceAmount === null) changes.priceEditedByHand = true;
     if ("personalNote" in changes && changes.personalNote === null) changes.personalNote = "";
+    if (read.photo) changes.imageJpegBase64 = await blobBase64(read.photo);
     fresh = await Bridge().saveItem(it.id, bridgeBody(it, changes));
   } else {
     const res = await db().saveRecords([{ recordType: "Item", recordName: it.id, recordChangeTag: it._tag, fields }]);
     if (res.hasErrors) throw new Error(res.errors.map((e) => e.ckErrorCode + " " + (e.reason || "")).join(", "));
     fresh = itemFromRecord(res.records[0]);
   }
+  // A picture that came or went: what the piece was is not kept beside it.
+  if (read.photo || read.picked) { delete it.op; delete it.ia; it.i = undefined; }
   Object.assign(it, fresh);
+  if (read.photo && !it.ia) { it.op = 1; it.ia = URL.createObjectURL(read.photo); }
   paint();
   return it;
 }
@@ -1398,107 +1606,331 @@ async function deletePiece(it) {
 }
 
 // ---------------------------------------------------------------------------
+// Who keeps a list with her (WishlistStore.addMember, removeMember,
+// memberAccepted, leaveList): the creator alone writes the members; each
+// member's yes or leave is her own record.
+// ---------------------------------------------------------------------------
+const sinceOf = (l, member) => {
+  for (const e of l.memberSince || []) { const i = String(e).indexOf("|"); if (i > 0 && String(e).slice(0, i) === member) return Number(String(e).slice(i + 1)) * 1000 || 0; }
+  return 0;
+};
+const isShared = (l) => l.creatorID !== me.id;
+const asItStands = (l) => ({ name: l.name, isMain: l.isMain, isPrivate: l.isPrivate, friendsOnly: l.friendsOnly });
+const inviteName = (l, member) => `listinvite-${l.id}-${member}`;
+const saidYes = new Map();   // LISTUUID -> Map(member -> when)
+const hasAccepted = (l, member) => {
+  const since = sinceOf(l, member);
+  return since < ACCEPTANCE_BIRTH || ((saidYes.get(l.id) || new Map()).get(member) || 0) >= since;
+};
+/// The note that rings on her phone: "Agathe wants to share Christmas 2026 with you."
+async function writeInvite(l, member) {
+  const creatorName = (me.profile && me.profile.n) || "A member";
+  if (viaBridge()) { await Bridge().inviteToList(l.id, member, l.name, creatorName); return; }
+  const res = await db().saveRecords([{ recordType: "ListMembership", recordName: inviteName(l, member), fields: {
+    listUUID: f(l.id, "STRING"), memberID: f(member, "STRING"), state: f("invited", "STRING"), at: f(Date.now(), "TIMESTAMP"), listName: f(l.name, "STRING"), creatorName: f(creatorName, "STRING") } }], { operationType: "forceUpdate" });
+  if (res.hasErrors) throw new Error(res.errors[0].ckErrorCode);
+}
+async function dropInvite(l, member) {
+  try { if (viaBridge()) await Bridge().uninviteFromList(l.id, member); else await db().deleteRecords([{ recordName: inviteName(l, member) }]); } catch (e) {}
+}
+async function addMember(l, member) {
+  if (isShared(l) || member === me.id || l.memberIDs.includes(member)) return l;
+  const saved = await saveList(Object.assign(asItStands(l), { memberIDs: l.memberIDs.concat([member]),
+    memberSince: (l.memberSince || []).filter((e) => !String(e).startsWith(member + "|")).concat([member + "|" + Math.floor(Date.now() / 1000)]) }), l);
+  await writeInvite(l, member).catch((e) => console.log("invitation note", e));
+  return saved;
+}
+async function removeMember(l, member) {
+  if (isShared(l) || !l.memberIDs.includes(member)) return l;
+  const saved = await saveList(Object.assign(asItStands(l), { memberIDs: l.memberIDs.filter((x) => x !== member), memberSince: (l.memberSince || []).filter((e) => !String(e).startsWith(member + "|")) }), l);
+  await dropInvite(l, member);
+  return saved;
+}
+/// Who said yes, who walked out: read by the creator, the only writer of the
+/// members, so that a leave becomes true for everyone.
+async function readMemberWords(l) {
+  const read = async (state) => viaBridge() ? Bridge().listMemberships(l.id, state)
+    : (await queryAll({ recordType: "ListMembership", filterBy: [{ fieldName: "listUUID", comparator: "EQUALS", fieldValue: { value: l.id } }, { fieldName: "state", comparator: "EQUALS", fieldValue: { value: state } }] },
+      { resultsLimit: 200, desiredKeys: ["memberID", "at"] })).map((r) => ({ memberID: v(r, "memberID"), at: v(r, "at") || 0 }));
+  const [yes, left] = await Promise.all([read("accepted"), read("left")]);
+  const words = new Map(); for (const y of yes) words.set(y.memberID, Math.max(words.get(y.memberID) || 0, y.at || 0));
+  saidYes.set(l.id, words);
+  for (const out of left) if (l.memberIDs.includes(out.memberID) && (out.at || 0) >= sinceOf(l, out.memberID)) await removeMember(l, out.memberID);
+}
+/// She walks out of a list someone shared with her: nothing is deleted for
+/// the others, her own pieces come back to her main list.
+async function leaveList(l) {
+  const main = me.lists.find((x) => x.isMain && x.creatorID === me.id);
+  for (const x of me.items.filter((y) => y.o === me.id && (y.l || []).includes(l.id))) {
+    let ids = (x.l || []).filter((id) => id !== l.id);
+    if (!ids.length && main) ids = [main.id];
+    if (viaBridge()) { const fresh = await Bridge().saveItem(x.id, bridgeBody(x, { listIDs: ids })); x.l = fresh.l; }
+    else {
+      const open = ids.some((id) => { const y = me.lists.find((z) => z.id === id); return y && !y.isPrivate; });
+      const r1 = await db().saveRecords([{ recordType: "Item", recordName: x.id, recordChangeTag: x._tag, fields: { listIDs: f(ids, "STRING_LIST"), isPublic: f(open ? 1 : 0, "INT64") } }]);
+      if (r1.hasErrors) throw new Error(r1.errors.map((e) => e.ckErrorCode).join(", "));
+      x._tag = r1.records[0].recordChangeTag; x.l = ids;
+    }
+  }
+  await sayToList(l, "left");
+  me.lists = me.lists.filter((x) => x.id !== l.id); delete me.extras[l.id];
+  if (me.listID === l.id) me.listID = null;
+  paint();
+}
+
+/// Her people first, then everyone else the server knows, six at most
+/// (MemberPicker). `out()` says who is never offered; with `onGuest` an
+/// address comes in too (the Secret Santa).
+let followed = { me: "", people: null };
+async function followedPeople() {
+  if (followed.me === me.id && followed.people) return followed.people;
+  let people = [];
+  if (viaBridge()) people = (await Bridge().followLists()).following;
+  else {
+    const rows = await queryAll({ recordType: "Follow", filterBy: [{ fieldName: "followerID", comparator: "EQUALS", fieldValue: { value: me.id } }, { fieldName: "status", comparator: "EQUALS", fieldValue: { value: "accepted" } }] }, { resultsLimit: 200, desiredKeys: ["followedID"] });
+    people = await peopleOf([...new Set(rows.map((r) => v(r, "followedID")).filter(Boolean))]);
+  }
+  people = people.filter((p) => p.o && p.o !== me.id && p.h !== "wtd-you").sort((a, b) => (a.n || a.h).localeCompare(b.n || b.h, LOCALE, { sensitivity: "base" }));
+  followed = { me: me.id, people };
+  return people;
+}
+async function peopleOf(ids) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 100) out.push(...((await getJSON("/people?owners=" + ids.slice(i, i + 100).join(","))).people || []));
+  return out;
+}
+const foldWord = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const isEmail = (t) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(t || "").trim());
+function memberPicker({ out, onPick, onGuest, prompt }) {
+  const box = el("div", "wmpick"), q = textInput("", prompt || W.pickPrompt, { caps: "none" }), rows = el("div", "wpickrows");
+  q.enterKeyHint = "done"; q.setAttribute("aria-label", prompt || W.pickPrompt);
+  box.append(q, rows);
+  let circle = [], found = [], looking = false, seq = 0, timer = null;
+  const typed = () => foldWord(q.value.trim()).replace(/^@/, "");
+  const fits = (p, t) => { const h = foldWord(p.h); return h.startsWith(t) || h.replace(/^wtd-/, "").startsWith(t) || foldWord(p.n).split(/[^\p{L}\p{N}]+/u).some((w) => w && w.startsWith(t)); };
+  const offered = () => {
+    const t = typed(), shut = new Set(out()), mine = circle.filter((p) => !shut.has(p.o) && (!t || fits(p, t)));
+    if (!t) return mine.slice(0, 6);
+    const known = new Set(mine.map((p) => p.o));
+    return mine.concat(found.filter((p) => !shut.has(p.o) && !known.has(p.o) && fits(p, t))).slice(0, 6);
+  };
+  const pick = (p) => { q.value = ""; found = []; onPick(p); draw(); q.focus({ preventScroll: true }); };
+  const guest = () => { const mail = q.value.trim().toLowerCase(); q.value = ""; found = []; onGuest(mail); draw(); q.focus({ preventScroll: true }); };
+  const draw = () => {
+    rows.innerHTML = "";
+    const all = offered();
+    for (const p of all) {
+      const b = el("button", "wpickrow"); b.type = "button";
+      const who = el("span", "who"); who.append(el("b", null, p.n || p.h), el("i", null, "@" + p.h));
+      b.append(avatarNode(p, 30), who, el("u", null, W.add));
+      b.addEventListener("click", () => pick(p)); rows.appendChild(b);
+    }
+    if (all.length || !typed() || looking) return;
+    if (onGuest && isEmail(q.value)) rows.appendChild(quietLine(W.santaAddEmail(q.value.trim().toLowerCase()), guest));
+    else rows.appendChild(el("p", "wsmall", onGuest ? W.santaNoMember : W.noMember));
+  };
+  q.addEventListener("input", () => {
+    clearTimeout(timer); const t = typed(), s = ++seq;
+    looking = t.length >= 2 && !isEmail(q.value); if (!looking) found = [];
+    draw();
+    if (looking) timer = setTimeout(async () => {
+      let hits = []; try { hits = (await getJSON("/people?q=" + encodeURIComponent(t) + "&limit=8")).people || []; } catch (e) {}
+      if (s !== seq) return;
+      found = hits.filter((p) => p.o !== me.id); looking = false; draw();
+    }, 280);
+  });
+  q.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return; e.preventDefault();
+    const first = offered()[0];
+    if (first && typed()) pick(first); else if (onGuest && isEmail(q.value)) guest();
+  });
+  followedPeople().then((all) => { circle = all; if (box.isConnected) draw(); }).catch(() => {});
+  draw();
+  box.redraw = draw; box.focusIn = () => q.focus({ preventScroll: true });
+  return box;
+}
+
+/// The one line under a list's name, in the app's own voice (WishList.occasionLine).
+function occasionLine(l) {
+  const o = l && l.occasion; if (!o) return "";
+  const d = l.eventDate ? new Date(l.eventDate) : null, say = (how) => new Intl.DateTimeFormat(LOCALE, how).format(d);
+  const month = () => say({ month: "long", year: "numeric" }), day = () => say({ day: "numeric", month: "long", year: "numeric" });
+  if (o === "baby") return d ? W.babyDue(month()) : W.babyOn;
+  if (o === "wedding") return d ? W.weddingDay(day()) : W.weddingOn;
+  if (o === "home") return d ? W.homeDay(month()) : W.homeOn;
+  return d ? `${o}, ${day()}.` : `${o}.`;
+}
+/// A day she picks, in the browser's own calendar.
+const dayOf = (ms) => { const d = new Date(ms); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+function dayField(ms, onChange, min) {
+  const i = el("input", "wday"); i.type = "date"; i.value = dayOf(ms); if (min) i.min = dayOf(min);
+  i.addEventListener("change", () => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(i.value); if (m) onChange(new Date(+m[1], +m[2] - 1, +m[3], 12).getTime()); else i.value = dayOf(ms); });
+  return i;
+}
+/// The occasion a list is kept for (OccasionPicker); `kept` takes her choice.
+const OCCASIONS = () => [["baby", W.ocBaby], ["wedding", W.ocWedding], ["home", W.ocHome]];
+function occasionPicker(kept) {
+  const box = el("div", "wocc");
+  let own = !!kept.occasion && !OCCASIONS().some(([id]) => id === kept.occasion);
+  const draw = (focus) => {
+    box.innerHTML = ""; box.appendChild(el("div", "wsmall", W.forOccasion));
+    const row = el("div", "wchips wrap");
+    const word = (label, on, act) => { if (row.childElementCount) row.appendChild(el("span", "wdot", "·")); const b = el("button", "wchip" + (on ? " on" : ""), label); b.type = "button"; b.setAttribute("aria-pressed", String(on)); b.addEventListener("click", act); row.appendChild(b); };
+    for (const [id, label] of OCCASIONS()) word(label, !own && kept.occasion === id, () => { own = false; kept.occasion = kept.occasion === id ? null : id; draw(); });
+    word(W.ocElse, own, () => { own = !own; kept.occasion = null; draw(own); });
+    box.appendChild(row);
+    const line = el("p", "wocline"), after = el("div");
+    const tail = () => {
+      line.textContent = occasionLine(kept); line.hidden = !line.textContent; after.innerHTML = "";
+      if (!kept.occasion) return;
+      if (kept.eventDate == null) after.appendChild(quietLine(W.addDate, () => { kept.eventDate = new Date().setHours(12, 0, 0, 0); tail(); }));
+      else after.appendChild(dayField(kept.eventDate, (ms) => { kept.eventDate = ms; line.textContent = occasionLine(kept); }));
+    };
+    if (own) {
+      const i = textInput(kept.occasion || "", W.nameIt, { caps: "sentences" }); i.className = "wocown"; i.maxLength = 200; i.setAttribute("aria-label", W.ocElse);
+      let dated = !!kept.occasion;
+      i.addEventListener("input", () => { kept.occasion = i.value.trim() || null; line.textContent = occasionLine(kept); line.hidden = !line.textContent; if (!!kept.occasion !== dated) { dated = !!kept.occasion; tail(); } });
+      box.appendChild(i); if (focus) setTimeout(() => i.focus({ preventScroll: true }), 30);
+    }
+    box.append(line, after); tail();
+  };
+  draw();
+  return box;
+}
+
+// ---------------------------------------------------------------------------
 // A list: new, or the one under the active tab.
 // ---------------------------------------------------------------------------
 function openListSheet(existing, onCreated) {
   openSheet((panel) => {
+    const live = () => (existing && me.lists.find((x) => x.id === existing.id)) || existing;
+    const shared = !!existing && isShared(existing), mine = !existing || (!shared && !existing.isMain);
     const head = el("div", "whead left");
-    head.appendChild(el("h2", "wtitle", existing ? existing.name : W.newListTitle));
+    if (!existing || !mine) head.appendChild(el("h2", "wtitle", existing ? existing.name : W.newListTitle));
     panel.appendChild(head);
-    const name = textInput(existing ? existing.name : "", W.nameIt, { caps: "words" }); name.className = "wbig";
-    // Everyone, Friends, Only me (the app's VisibilityChoice). Her iPhone and
-    // her Mac now take a change made here from the cloud (SED-964, 22/11), so
-    // a list she has is renamed and opened or closed here again. A list shared
-    // with her is its creator's: nothing of it is changed from here.
+    const name = textInput(existing ? existing.name : "", W.nameIt, { caps: "words" }); name.className = "wbig"; name.maxLength = 80;
+    const foot = el("div", "wfoot"), err = el("div", "wnote");
+    if (mine) panel.appendChild(name);
+    if (existing) panel.appendChild(el("p", "wsub wcount", W.wantsN(me.items.filter((x) => (x.l || []).includes(existing.id)).length + (me.extras[existing.id] || []).length)));
+
+    // Who sees it: Everyone, Friends, Only me (the app's VisibilityChoice).
+    // A list shared with her is its creator's: nothing of it changes here.
     let vis = !existing || !existing.isPrivate ? "everyone" : existing.friendsOnly ? "friends" : "onlyMe";
-    const visRow = el("div", "wvis");
+    const picked = [];   // a new list's members, before it exists
+    const kept = () => (existing ? live().memberIDs.length : picked.length) > 0;
+    const seen = el("section", "wlsec"), says = el("p", "wsmall"), visRow = el("div", "wvis");
+    const sayVis = () => {
+      says.textContent = existing ? (vis === "everyone" ? W.seesPublic : vis === "friends" ? W.seesFriends : kept() ? W.seesMembers : W.seesYou)
+        : vis === "everyone" ? W.visible : vis === "friends" ? W.seesFriends : kept() ? W.privateMembers : W.privateOnlyYou;
+      says.classList.toggle("cobalt", vis !== "everyone");
+    };
     for (const [key, word] of [["everyone", W.visEveryone], ["friends", W.visFriends], ["onlyMe", W.visOnlyMe]]) {
       const b = el("button", key === vis ? "on" : "", word); b.type = "button";
-      b.addEventListener("click", () => { vis = key; for (const x of visRow.children) x.classList.toggle("on", x === b); });
+      b.addEventListener("click", () => { vis = key; for (const x of visRow.children) x.classList.toggle("on", x === b); sayVis(); });
       visRow.appendChild(b);
     }
-    // The main list keeps its name and stays on her profile, as in the app.
-    const mine = !existing || (existing.creatorID === me.id && !existing.isMain);
-    if (mine) { panel.appendChild(name); panel.appendChild(visRow); }
-    const foot = el("div", "wfoot"); panel.appendChild(foot);
-    const err = el("div", "wnote"); foot.appendChild(err);
+    if (existing) seen.appendChild(el("div", "wsmall", W.whoSees));
+    if (existing) seen.append(says, ...(mine ? [visRow] : [])); else seen.append(visRow, says);
+    sayVis(); panel.appendChild(seen);
+
+    // The occasion it is kept for: a line that opens the words.
+    const occ = { occasion: existing ? existing.occasion || null : null, eventDate: existing ? existing.eventDate || null : null };
+    if (mine) {
+      const sec = el("section", "wlsec");
+      const open = () => sec.replaceChildren(occasionPicker(occ));
+      if (occ.occasion) open(); else sec.appendChild(quietLine(W.forOccasion, open));
+      panel.appendChild(sec);
+    }
+
+    // Who keeps it.
+    const keep = el("section", "wlsec"); panel.appendChild(keep);
+    const names = {}; let opened = false, busy = false;
+    const turn = (fn) => async () => { if (busy) return; busy = true; err.textContent = ""; try { await fn(); } catch (e) { err.textContent = W.didNotGo + ". " + W.checkConn; console.log("members", e); } busy = false; if (keep.isConnected) { drawKeep(); sayVis(); } };
+    const memberRow = (id, name2, extra, onRemove) => {
+      const r = el("div", "wmember"); r.appendChild(el("span", null, name2)); if (extra) r.appendChild(el("i", null, extra));
+      if (onRemove) r.appendChild(quietLine(W.remove, onRemove, true));
+      return r;
+    };
+    let picker = null;
+    const drawKeep = () => {
+      keep.innerHTML = "";
+      const label = () => keep.appendChild(el("div", "wsmall", W.whoKeeps));
+      const l = live();
+      if (existing && existing.isMain) { label(); keep.appendChild(el("p", "wsmall", W.yoursAlone)); return; }
+      if (shared) {
+        label(); keep.appendChild(el("p", "wsmall", W.sharedBy(names[l.creatorID] || W.someMember)));
+        for (const id of l.memberIDs) keep.appendChild(memberRow(id, names[id] || "…", id === me.id ? W.you : ""));
+        keep.appendChild(quietLine(W.leaveList, () => alertBox(W.leaveAsk(l.name), W.leaveBody, W.leave, async () => { await leaveList(live()); closeSheet(); }), true));
+        return;
+      }
+      const people = existing ? l.memberIDs : picked.map((p) => p.o);
+      if (!people.length && !opened) {
+        if (existing) { label(); keep.appendChild(el("p", "wsmall", W.yoursAlone)); }
+        keep.appendChild(quietLine(W.collaborative, () => { opened = true; drawKeep(); picker.focusIn(); }));
+        return;
+      }
+      label(); if (existing) keep.appendChild(el("p", "wsmall", people.length ? W.keptWith : W.yoursAlone));
+      if (existing) for (const id of people) keep.appendChild(memberRow(id, names[id] || "…", hasAccepted(l, id) ? "" : W.invited, turn(() => removeMember(live(), id))));
+      else for (const p of picked) keep.appendChild(memberRow(p.o, p.n || p.h, "", () => { picked.splice(picked.indexOf(p), 1); drawKeep(); sayVis(); }));
+      if (!picker) picker = memberPicker({ out: () => [me.id].concat(existing ? live().memberIDs : picked.map((p) => p.o)),
+        onPick: (p) => { names[p.o] = p.n || p.h; if (existing) turn(() => addMember(live(), p.o))(); else { picked.push(p); drawKeep(); sayVis(); } } });
+      keep.append(picker, el("p", "wsmall", W.noReservations)); picker.redraw();
+    };
+    drawKeep();
+    if (existing && !DEMO) {
+      const l = live(), ids = [...new Set(l.memberIDs.concat([l.creatorID]))].filter(Boolean);
+      if (l.memberIDs.length) peopleOf(ids).then((all) => { for (const p of all) names[p.o] = p.n || p.h; if (keep.isConnected && !busy) drawKeep(); }).catch(() => {});
+      if (l.memberIDs.length && !shared) readMemberWords(l).then(() => { if (keep.isConnected && !busy) drawKeep(); }).catch(() => {});
+    }
+
+    panel.appendChild(foot); foot.appendChild(err);
     const go = bar(existing ? W.save : W.create, async () => {
       const n = name.value.trim(); if (!n) { name.focus(); return; }
-      go.disabled = true;
+      if (busy) return; busy = true; go.disabled = true;
       try {
-        const l = await saveList({ name: n, isMain: !!(existing && existing.isMain), isPrivate: vis !== "everyone", friendsOnly: vis === "friends" }, existing);
+        const d = { name: n, isMain: !!(existing && existing.isMain), isPrivate: vis !== "everyone", friendsOnly: vis === "friends", occasion: occ.occasion, eventDate: occ.occasion ? occ.eventDate : null };
+        if (picked.length) { const at = Math.floor(Date.now() / 1000); d.memberIDs = picked.map((p) => p.o); d.memberSince = picked.map((p) => p.o + "|" + at); }
+        const l = await saveList(d, live());
+        if (!existing) for (const p of picked) writeInvite(l, p.o).catch((e) => console.log("invitation note", e));
         if (!existing && onCreated) onCreated(l);
         if (!existing && !onCreated) { me.listID = l.id; me.shelf = false; paint(); }
         closeSheet();
-      } catch (e) { go.disabled = false; err.textContent = String(e && (e.message || e)); }
+      } catch (e) { busy = false; go.disabled = false; err.textContent = String(e && (e.message || e)); }
     });
     if (mine) foot.appendChild(go);
-    // A list someone shared with her: she walks out of it (leaveList); nothing
-    // is deleted for the others, her own pieces come back to her main list.
-    if (existing && existing.creatorID !== me.id) {
-      foot.appendChild(quietLine(W.leaveList, async () => {
-        try {
-          const main = me.lists.find((l) => l.isMain && l.creatorID === me.id);
-          for (const x of me.items.filter((y) => y.o === me.id && (y.l || []).includes(existing.id))) {
-            let ids = (x.l || []).filter((id) => id !== existing.id);
-            if (!ids.length && main) ids = [main.id];
-            if (viaBridge()) { const fresh = await Bridge().saveItem(x.id, bridgeBody(x, { listIDs: ids })); x.l = fresh.l; }
-            else {
-              const r1 = await db().saveRecords([{ recordType: "Item", recordName: x.id, recordChangeTag: x._tag, fields: { listIDs: f(ids, "STRING_LIST") } }]);
-              if (r1.hasErrors) throw new Error(r1.errors.map((e) => e.ckErrorCode).join(", "));
-              x._tag = r1.records[0].recordChangeTag; x.l = ids;
-            }
-          }
-          await sayToList(existing, "left");
-          me.lists = me.lists.filter((x) => x.id !== existing.id); delete me.extras[existing.id];
-          if (me.listID === existing.id) me.listID = null;
-          paint(); closeSheet();
-        } catch (e) { err.textContent = String(e && (e.message || e)); }
-      }, true));
-    }
-    if (existing && !existing.isMain && existing.creatorID === me.id) {
-      // Delete with its wants: only wants living exclusively on this list go
-      // (Agathe, 2026-08-28), one also filed elsewhere merely leaves it.
-      foot.appendChild(quietLine(W.deleteWithWants, () => {
-        alertBox(W.deleteListAsk(existing.name), W.deleteListBody, W.delete, async () => {
-          const doomed = me.items.filter((x) => x.o === me.id && (x.l || []).includes(existing.id) && (x.l || []).length === 1);
-          for (const x of doomed) await deletePiece(x);
-          await removeList(existing);
-          closeSheet();
-        });
-      }, true));
-      foot.appendChild(quietLine(W.deleteListKeep, async () => {
-        try {
-          // Its pieces first leave it, back on the main list when it was their
-          // only one, their visibility said again (WishlistStore.deleteList):
-          // none is left pointing at a list that is gone.
-          const main = me.lists.find((l) => l.isMain && l.creatorID === me.id);
-          const moved = me.items.filter((x) => x.o === me.id && (x.l || []).includes(existing.id));
-          if (viaBridge()) {
-            for (const x of moved) {
-              let ids = (x.l || []).filter((id) => id !== existing.id);
-              if (!ids.length && main) ids = [main.id];
-              const fresh = await Bridge().saveItem(x.id, bridgeBody(x, { listIDs: ids }));
-              x.l = fresh.l;
-            }
-          } else for (let i = 0; i < moved.length; i += 50) {
-            const recs = moved.slice(i, i + 50).map((x) => {
-              let ids = (x.l || []).filter((id) => id !== existing.id);
-              if (!ids.length && main) ids = [main.id];
-              const open = !ids.length || ids.some((id) => { const l = me.lists.find((y) => y.id === id); return l && !l.isPrivate; });
-              return { recordType: "Item", recordName: x.id, recordChangeTag: x._tag, fields: { listIDs: f(ids.length ? ids : null, "STRING_LIST"), isPublic: f(open ? 1 : 0, "INT64") } };
-            });
-            const r1 = await db().saveRecords(recs);
-            if (r1.hasErrors) throw new Error(r1.errors.map((e) => e.ckErrorCode).join(", "));
-            for (const r of r1.records) { const x = me.items.find((y) => y.id === r.recordName); if (x) { x._tag = r.recordChangeTag; x.l = (r.fields.listIDs && r.fields.listIDs.value) || []; } }
-          }
-          await removeList(existing);
-          closeSheet();
-        } catch (e) { err.textContent = String(e && (e.message || e)); }
-      }, true));
+    if (existing && mine) {
+      // One question, two ways to say yes (HomeView's alert): only wants
+      // living exclusively on this list go with it (Agathe, 2026-08-28).
+      foot.appendChild(quietLine(W.deleteList, () => alertBox(W.deleteListAsk(existing.name), W.deleteListBody, W.deleteWithWants, async () => {
+        const doomed = me.items.filter((x) => x.o === me.id && (x.l || []).includes(existing.id) && (x.l || []).length === 1);
+        for (const x of doomed) await deletePiece(x);
+        await emptyList(existing); await removeList(live());
+        closeSheet();
+      }, { also: { label: W.deleteListKeep, act: async () => { await emptyList(existing); await removeList(live()); closeSheet(); } } }), true));
     }
     if (!existing) setTimeout(() => name.focus({ preventScroll: true }), 50);
   });
+}
+/// Its pieces first leave a list that goes, back on the main list when it was
+/// their only one, their visibility said again (WishlistStore.deleteList):
+/// none is left pointing at a list that is gone.
+async function emptyList(existing) {
+  const main = me.lists.find((l) => l.isMain && l.creatorID === me.id);
+  const moved = me.items.filter((x) => x.o === me.id && (x.l || []).includes(existing.id));
+  const without = (x) => { const ids = (x.l || []).filter((id) => id !== existing.id); return !ids.length && main ? [main.id] : ids; };
+  if (viaBridge()) {
+    for (const x of moved) { const fresh = await Bridge().saveItem(x.id, bridgeBody(x, { listIDs: without(x) })); x.l = fresh.l; }
+    return;
+  }
+  for (let i = 0; i < moved.length; i += 50) {
+    const recs = moved.slice(i, i + 50).map((x) => {
+      const ids = without(x), open = !ids.length || ids.some((id) => { const l = me.lists.find((y) => y.id === id); return l && !l.isPrivate; });
+      return { recordType: "Item", recordName: x.id, recordChangeTag: x._tag, fields: { listIDs: f(ids.length ? ids : null, "STRING_LIST"), isPublic: f(open ? 1 : 0, "INT64") } };
+    });
+    const r1 = await db().saveRecords(recs);
+    if (r1.hasErrors) throw new Error(r1.errors.map((e) => e.ckErrorCode).join(", "));
+    for (const r of r1.records) { const x = me.items.find((y) => y.id === r.recordName); if (x) { x._tag = r.recordChangeTag; x.l = (r.fields.listIDs && r.fields.listIDs.value) || []; } }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1507,7 +1939,7 @@ function openListSheet(existing, onCreated) {
 function openEditSheet(it) {
   openSheet((panel) => {
     const head = el("div", "whead"); head.appendChild(el("h2", "wtitle", W.editWant)); panel.appendChild(head);
-    const card = editableCard(Object.assign({}, it));
+    const card = editableCard(Object.assign({}, it), { whole: true });
     panel.appendChild(card);
     const foot = el("div", "wfoot"); panel.appendChild(foot);
     const err = el("div", "wnote"); foot.appendChild(err);
@@ -1515,6 +1947,9 @@ function openEditSheet(it) {
       const read = card.read(); if (!read.n) return;
       // No price, no saving (Agathe, 22/11): an edit cannot take it away.
       if (!(read.pa > 0)) { err.textContent = W.noPrice; card.querySelector("input[inputmode=decimal]").focus(); return; }
+      if (looksImpossible(read.pa, read.pc || VIEWER)) { err.textContent = W.wrongPrice; card.querySelector("input[inputmode=decimal]").focus(); return; }
+      if (read.u && !/^[a-z][a-z0-9+.-]*:/i.test(read.u)) read.u = "https://" + read.u;
+      if (read.u && read.u !== it.u && !/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(read.u)) { err.textContent = W.badLink; return; }
       go.disabled = true;
       try { await updatePiece(it, read); closeSheet(); if (pieceOpen && pieceOpen.id === it.id) openPiece(it, true); }
       catch (e) { go.disabled = false; err.textContent = String(e && (e.message || e)); }
@@ -1535,7 +1970,8 @@ async function removeList(existing) {
 }
 /// The Mac's alert: a title, a line, Cancel and one act. A question with two
 /// answers (a shared list's Yes and No) names its own Cancel and what it does.
-function alertBox(title, body, okLabel, onOk, { cancelLabel = null, onCancel = null } = {}) {
+/// `also` is a second way to say yes, on its own line above the two.
+function alertBox(title, body, okLabel, onOk, { cancelLabel = null, onCancel = null, also = null } = {}) {
   const root = $("wAlert");
   root.querySelector(".atitle").textContent = title;
   const line = root.querySelector(".abody"); line.textContent = body; line.hidden = !body;
@@ -1544,13 +1980,18 @@ function alertBox(title, body, okLabel, onOk, { cancelLabel = null, onCancel = n
   const plain = cancel.dataset.plain || (cancel.dataset.plain = cancel.textContent);
   cancel.textContent = cancelLabel || plain;
   root.hidden = false;
-  const close = () => { root.hidden = true; ok.onclick = null; cancel.onclick = null; cancel.textContent = plain; };
+  const old = root.querySelector(".aalso"); if (old) old.remove();
+  const third = also ? el("button", "aalso", also.label) : null;
+  if (third) { third.type = "button"; root.querySelector(".abtns").insertAdjacentElement("beforebegin", third); }
+  root.querySelector(".abtns").classList.toggle("tall", !!third);
+  const close = () => { root.hidden = true; if (third) third.remove(); ok.onclick = null; cancel.onclick = null; cancel.textContent = plain; };
   const act = (fn) => async () => {
-    ok.disabled = cancel.disabled = true;
-    try { await fn(); close(); } catch (e) { ok.disabled = cancel.disabled = false; line.hidden = false; line.textContent = String(e && (e.message || e)); }
+    ok.disabled = cancel.disabled = true; if (third) third.disabled = true;
+    try { await fn(); close(); } catch (e) { ok.disabled = cancel.disabled = false; if (third) third.disabled = false; line.hidden = false; line.textContent = String(e && (e.message || e)); }
   };
   cancel.onclick = onCancel ? act(onCancel) : close;
   ok.onclick = act(onOk);
+  if (third) third.onclick = act(also.act);
 }
 // The alert closes by its own two buttons, nothing else (as the Mac's).
 layer($("wAlert"), $("wAlert").querySelector(".acard"), { isOpen: () => !$("wAlert").hidden });
@@ -1627,31 +2068,69 @@ function newListInline(host, onCreated) {
 
 /// Wish granted (SED-892), after one question: a gift, or she could not
 /// resist; taking it back asks nothing (markReceived).
+/// Hands back the note that was waiting with the gift, { text, from }: read
+/// once, the day she shelves the piece, and cleared with it.
 async function setGranted(it, how) {
   const on = !!how;
-  if (viaBridge()) { await Bridge().received(it.id, on); }
-  else {
+  let note = null;
+  if (viaBridge()) {
+    const r = await Bridge().received(it.id, on);
+    if (r.unwrappingNote) note = { text: r.unwrappingNote, from: r.unwrappingFrom || "" };
+    try { await Bridge().records([{ type: "Item", name: it.id, mode: "update", fields: { grantedHow: how || null } }]); } catch (e) { console.log("was it a gift", e); }
+  } else {
     const res = await db().fetchRecords([{ recordName: it.id }], { desiredKeys: ["status", "reservedBy", "reservedNote"] });
     const r = res.records && res.records[0]; if (!r || !r.fields) throw new Error("read");
-    const previous = r.fields.reservedBy && r.fields.reservedBy.value;
+    const previous = r.fields.reservedBy && r.fields.reservedBy.value, veiled = on && v(r, "reservedNote");
     const fields = { status: f(on ? "purchased" : "available", "STRING"), reservedBy: f(on ? me.id : null, "STRING"), grantedHow: f(on ? how : null, "STRING"),
       receivedFrom: f(on && previous && previous !== me.id ? previous : null, "STRING") };
     if (on) fields.reservedNote = f(null, "STRING");
     const out = await db().saveRecords([{ recordType: "Item", recordName: it.id, recordChangeTag: r.recordChangeTag, fields }]);
     if (out.hasErrors) throw new Error(out.errors.map((e) => e.ckErrorCode).join(", "));
     it._tag = out.records[0].recordChangeTag;
+    const text = veiled ? unveil(veiled, it.id) : "";
+    if (text) note = { text, from: await signatureOf(previous) };
   }
   it.st = on ? "purchased" : "available"; it.rb = on ? me.id : undefined;
   paint();
+  return note;
+}
+/// The note's veil (NoteVeil): the piece's own name laid over the words.
+function unveil(blob, key) {
+  try { const k = new TextEncoder().encode(key), b = Uint8Array.from(atob(blob), (c) => c.charCodeAt(0)); return new TextDecoder("utf-8", { fatal: true }).decode(b.map((x, i) => x ^ k[i % k.length])).trim(); } catch (e) { return ""; }
+}
+/// The hand that signed it: a member's name, or the first name typed on the
+/// web page ("web:<name>:<token>"). A missing name never holds the note back.
+async function signatureOf(by) {
+  if (!by || by === me.id) return "";
+  if (by.startsWith("web:")) { const parts = by.split(":").filter(Boolean); return parts.length >= 2 ? parts[1] : ""; }
+  try { const p = (await peopleOf([by]))[0]; return (p && p.n) || ""; } catch (e) { return ""; }
+}
+/// The moment the gift reaches her hands (UnwrapNoteView): a breath, the
+/// words develop, then who signed them.
+function openUnwrapNote(note) {
+  openSheet((panel) => {
+    const box = el("div", "wunwrap"); panel.appendChild(box);
+    box.append(el("p", "wuhead", W.noteWaiting), el("p", "wuwords", note.text));
+    if (note.from) {
+      const line = W.giftFrom(note.from), at = line.lastIndexOf(note.from), p = el("p", "wufrom");
+      p.append(line.slice(0, at), el("b", null, note.from), line.slice(at + note.from.length)); box.appendChild(p);
+    }
+    const keep = quietLine(W.keepIt, () => closeSheet()); keep.classList.add("wukeep"); box.appendChild(keep);
+  });
 }
 function askGranted(it) {
   openSheet((panel) => {
     const head = el("div", "whead"); head.appendChild(el("h2", "wtitle", W.wasGift)); panel.appendChild(head);
     const foot = el("div", "wfoot"); panel.appendChild(foot);
     const err = el("div", "wnote"); foot.appendChild(err);
+    let busy = false;
     const answer = (how) => async () => {
-      try { await setGranted(it, how); closeSheet(); if (pieceOpen && pieceOpen.id === it.id) openPiece(it, true); }
-      catch (e) { err.textContent = String(e && (e.message || e)); }
+      if (busy) return; busy = true;
+      try {
+        const note = await setGranted(it, how);
+        if (note) { openUnwrapNote(note); if (pieceOpen && pieceOpen.id === it.id) openPiece(it, true); return; }
+        closeSheet(); if (pieceOpen && pieceOpen.id === it.id) openPiece(it, true);
+      } catch (e) { busy = false; err.textContent = String(e && (e.message || e)); }
     };
     foot.appendChild(bar(W.yesGift, answer("gift")));
     foot.appendChild(quietLine(W.noTreat, answer("treat"), true));
@@ -1683,6 +2162,29 @@ function shareLine(it) {
   return line;
 }
 
+/// She rewanted this from someone: the want is hers, the credit is theirs,
+/// and it survives them deleting their own copy (ProductDetailView). Their
+/// list still holds it: it opens. It does not: said, and she stays put.
+async function originLine(it) {
+  if (DEMO || !it.rf || it.rf === me.id) return null;
+  let p = null; try { p = (await peopleOf([it.rf]))[0]; } catch (e) {}
+  const name = p && (p.n || p.h); if (!name) return null;
+  const line = quietLine(W.rewantedFrom(name), async () => {
+    line.disabled = true;
+    let still = null;
+    try {
+      const links = viaBridge() ? (await Bridge().profile(p.h)).items.map((x) => x.u)
+        : (await queryAll({ recordType: "Item", filterBy: [{ fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: it.rf } }] }, { resultsLimit: 200, desiredKeys: ["urlString"] })).map((r) => v(r, "urlString"));
+      still = links.some((u) => u && urlKey(u) === urlKey(it.u));
+    } catch (e) {}
+    // A lookup that failed says nothing: let her through.
+    if (still === false) { line.textContent = W.noLongerOn(name); line.classList.add("gone"); return; }
+    line.disabled = false; closePiece(true); go({ tab: "friends", u: p.h });
+  });
+  line.classList.add("worigin");
+  return line;
+}
+
 function ownActions(it) {
   if (DEMO || it.o !== me.id) return [];
   const edit = quietLine(W.edit, () => openEditSheet(it));
@@ -1711,10 +2213,9 @@ function wireControls() {
   $("wFilterLabel").textContent = W.filter;
   $("wGridLabel").textContent = W.view;
   const grid = $("wGrid");
-  for (const [n, label] of [[5, W.grid5], [4, W.grid4], [2, W.grid2]]) { const o = el("option", null, label); o.value = String(n); grid.appendChild(o); }
-  grid.value = String(me.perRow);
+  viewsInto(grid, me.view);
   grid.setAttribute("aria-label", W.gridView);
-  grid.addEventListener("change", () => { me.perRow = Number(grid.value); paintWall(); });
+  grid.addEventListener("change", () => { me.view = grid.value; paintWall(); });
   $("wFilter").addEventListener("click", openFilterSheet);
   $("wAdd").addEventListener("click", openAddSheet);
   $("wAdd").setAttribute("aria-label", W.addTitle);
@@ -1724,6 +2225,10 @@ function wireControls() {
   $("wShare").setAttribute("aria-label", W.share);
   $("wShare").addEventListener("click", askShare);
   $("wWriteUsText").textContent = W.writeToUs; $("wWriteUs").addEventListener("click", openWriteToUs);
+  // The invitation, the review, the Secret Santa: the app's own menu (ProfileMenuSheet).
+  $("wInvite").textContent = W.inviteFriend; $("wInvite").addEventListener("click", inviteFriend);
+  $("wSanta").textContent = W.secretSanta; $("wSanta").addEventListener("click", () => { $("wMenuBox").hidden = true; openSanta(); });
+  $("wReview").textContent = W.leaveReview; $("wReview").href = REVIEW_URL; $("wReview").addEventListener("click", () => { $("wMenuBox").hidden = true; });
   $("wEditProfile").textContent = W.editProfile; $("wEditProfile").addEventListener("click", () => openProfileSheet(false));
   $("wPrivacy").textContent = W.privacy; $("wPrivacy").addEventListener("click", () => openLegal("privacy"));
   $("wTerms").textContent = W.terms; $("wTerms").addEventListener("click", () => openLegal("terms"));
@@ -1734,6 +2239,65 @@ function wireControls() {
     const b = $("ckSignOut").querySelector(".apple-auth-button, button, [role=button], div"); if (b) b.click();
   });
 }
+const REVIEW_URL = "https://apps.apple.com/app/id6787658989?action=write-review";
+/// Her words and the link (WANTDLinks.invite): the system's share sheet, else copied.
+async function inviteFriend() {
+  const url = "https://wantd.sedonatech.uk/invite/", b = $("wInvite");
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) { $("wMenuBox").hidden = true; try { await navigator.share({ text: W.inviteText, url }); } catch (e) {} return; }
+  try { await navigator.clipboard.writeText(W.inviteText + "\n" + url); } catch (e) { return; }
+  b.textContent = W.copied;
+  setTimeout(() => { b.textContent = W.inviteFriend; }, 1800);
+}
+
+// ---------------------------------------------------------------------------
+// Secret Santa (SED-603, SED-870): its screens live in santa.js, read the
+// first time she opens them; the line that calls out a waiting name is here.
+// ---------------------------------------------------------------------------
+const santaSeen = (group) => Number(lsGet("wantd.santa.seen." + group)) || 0;
+const santaLeft = (group) => lsGet("wantd.santa.left." + group) === "1";
+async function santaPost(path, body) {
+  const res = await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return res.json();
+}
+async function santaDraws() {
+  const all = viaBridge() ? await Bridge().santa()
+    : (await queryAll({ recordType: "SantaDraw", filterBy: [{ fieldName: "participantIDs", comparator: "LIST_CONTAINS", fieldValue: { value: me.id } }] },
+      { resultsLimit: 200, desiredKeys: ["listUUID", "groupName", "round", "budget", "currencyCode", "eventDate", "drawnBy", "participantIDs"] }))
+      .map((r) => ({ group: v(r, "listUUID"), name: v(r, "groupName") || null, round: v(r, "round") || 1, budget: v(r, "budget") || null, currency: v(r, "currencyCode") || null, eventDate: v(r, "eventDate") || null, drawnBy: v(r, "drawnBy") || "", count: (v(r, "participantIDs") || []).length }));
+  const out = [];
+  for (const d of all) {
+    if (!d.group) continue; d.group = String(d.group).toUpperCase();
+    if (santaLeft(d.group)) continue;
+    // A name changed since she saw it (someone left, her chain was mended)
+    // is called out again (SantaAPI.settle).
+    const seen = lsGet("wantd.santa.target." + d.group);
+    if (seen && santaSeen(d.group) >= d.round) {
+      try {
+        const now = await santaPost("/santa-mine", { listUUID: d.group, me: me.id });
+        if (now.left) { lsSet("wantd.santa.left." + d.group, "1"); continue; }
+        if (now.target && now.target !== seen) lsSet("wantd.santa.seen." + d.group, String(d.round - 1));
+      } catch (e) {}
+    }
+    out.push(d);
+  }
+  return out;
+}
+async function santaRefresh() {
+  const who = me.id;
+  try { const all = await santaDraws(); if (me.id !== who) return; me.santa = all; paint(); } catch (e) { console.log("secret santa", e); }
+}
+/// Her circles, or straight to one name.
+function openSanta(group) {
+  if (DEMO) return;
+  const kit = { el, W, T, me, bar, quietLine, textInput, openSheet, closeSheet, alertBox, memberPicker, peopleOf, dayField, money, post: santaPost, draws: santaDraws, seen: santaSeen, set: lsSet, get: lsGet, del: lsDel,
+    isEmail, FOUNDER, viewer: VIEWER || "EUR", lang: LANG, locale: LOCALE, repaint: paint, visit: (h) => go({ tab: "friends", u: h }) };
+  const start = () => window.WantdSanta.open(kit, typeof group === "string" ? group : null);
+  if (window.WantdSanta) { start(); return; }
+  const s = document.createElement("script");
+  s.src = "/feed/santa.js?v=1"; s.onload = start; s.onerror = () => s.remove();
+  document.head.appendChild(s);
+}
+
 /// The app's BudgetFilterSheet for any wall: `amounts` are the pieces' prices
 /// in her money, `budget` the range in force, `onApply` gets the new one (null
 /// for all of it). Her Wishlist and a visited list both open it, as in the app.
@@ -2071,6 +2635,19 @@ function openProfileSheet(preview) {
     curSel.addEventListener("change", () => { draft.currency = curSel.value; curText.textContent = curSel.value; });
     curBox.appendChild(curSel); curSec.appendChild(curBox); body.appendChild(curSec);
 
+    // One copy of each product (WishlistStore.removeDuplicateItems).
+    const care = el("div", "wpsec"); care.appendChild(el("div", "wplabel", W.wishlistWord));
+    const careBox = el("div", "wpgroup"), clean = el("button", "wprow"); clean.type = "button";
+    clean.append(el("span", null, W.cleanUp), chevronIcon());
+    clean.addEventListener("click", async () => {
+      if (clean.disabled) return; clean.disabled = true;
+      let said = "";
+      try { const n = preview ? 0 : await removeDuplicates(); said = n === 0 ? W.noDuplicates : n === 1 ? W.oneDuplicate : W.duplicatesN(n); }
+      catch (e) { console.log("duplicates", e); said = W.didNotGo; }
+      clean.disabled = false; clean.lastChild.remove(); const r = el("i", null, said); r.setAttribute("role", "status"); clean.appendChild(r);
+    });
+    careBox.appendChild(clean); care.appendChild(careBox); body.appendChild(care);
+
     // The legal texts, and the one honest line the affiliation needs.
     const legal = el("div", "wpsec"); legal.appendChild(el("div", "wplabel", W.legal));
     const group = el("div", "wpgroup");
@@ -2079,6 +2656,9 @@ function openProfileSheet(preview) {
       row.addEventListener("click", () => openLegal(which)); group.appendChild(row);
     }
     legal.appendChild(group); legal.appendChild(el("div", "wpsmall", W.commission)); body.appendChild(legal);
+
+    // Leaving for good: quiet, but present.
+    const danger = el("div", "wpsec wpdanger"), end = quietLine(W.deleteAccount, () => openLeaving(preview), true); danger.appendChild(end); body.appendChild(danger);
 
     const foot = el("div", "wfoot"); panel.appendChild(foot);
     const err = el("div", "wnote"); foot.appendChild(err);
@@ -2103,6 +2683,102 @@ function openProfileSheet(preview) {
 }
 /// Rename first, then the edits, onto whichever record is hers now
 /// (ProfileEditSheet.saveAll): "ok", "taken", "invalid" or "error".
+/// One copy of a product stays, the one with her own photo, else the oldest,
+/// and takes the lists, the star and the note of those that go; her want of
+/// the product stands. A wish already granted is no duplicate of a new one,
+/// and a copy with another note of hers is kept. The same rule on every
+/// device; how many left.
+async function removeDuplicates() {
+  const words = (x) => (x.note && x.note.trim() ? x.note : null);
+  const groups = new Map();
+  for (const x of me.items) if (x.u && x.o === me.id && !isHad(x)) { const k = urlKey(x.u); groups.set(k, (groups.get(k) || []).concat([x])); }
+  let gone = 0;
+  for (const same of groups.values()) {
+    if (same.length < 2) continue;
+    const byAge = same.slice().sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+    const kept = byAge.find((x) => x.op === 1) || byAge[0];
+    const note = words(kept) || byAge.map(words).find(Boolean) || null;
+    const rest = byAge.filter((x) => x !== kept && (!words(x) || words(x) === note));
+    if (!rest.length) continue;
+    const ids = [...new Set((kept.l || []).concat(...rest.map((x) => x.l || [])))], star = !!kept.mw || rest.some((x) => x.mw);
+    // The one that stays first: a stop midway leaves two, never none.
+    if (ids.length !== (kept.l || []).length || star !== !!kept.mw || (note && !words(kept))) {
+      if (viaBridge()) Object.assign(kept, await Bridge().saveItem(kept.id, bridgeBody(kept, Object.assign({ listIDs: ids, mostWanted: star }, note ? { personalNote: note } : {}))));
+      else {
+        const open = ids.some((id) => { const l = me.lists.find((y) => y.id === id); return l && !l.isPrivate; });
+        const fields = { listIDs: f(ids.length ? ids : null, "STRING_LIST"), isPublic: f(open ? 1 : 0, "INT64"), mostWanted: f(star ? 1 : 0, "INT64") };
+        if (note) fields.personalNote = f(note, "STRING");
+        const res = await db().saveRecords([{ recordType: "Item", recordName: kept.id, recordChangeTag: kept._tag, fields }]);
+        if (res.hasErrors) throw new Error(res.errors[0].ckErrorCode);
+        kept._tag = res.records[0].recordChangeTag;
+      }
+      kept.l = ids; kept.mw = star ? 1 : undefined; if (note) kept.note = note;
+    }
+    if (viaBridge()) await Bridge().records([], rest.map((x) => ({ name: x.id })));
+    else { const res = await db().deleteRecords(rest.map((x) => ({ recordName: x.id }))); if (res.hasErrors && !res.errors.every((e) => e.ckErrorCode === "NOT_FOUND")) throw new Error(res.errors[0].ckErrorCode); }
+    const out = new Set(rest.map((x) => x.id)); me.items = me.items.filter((x) => !out.has(x.id)); gone += rest.length;
+  }
+  if (gone) { paint(); keepSnapshot(); }
+  return gone;
+}
+
+/// Why she leaves, asked once and never a condition (LeavingSheet), then the
+/// one question before everything goes.
+function openLeaving(preview) {
+  openSheet((panel) => {
+    panel.classList.add("better");
+    const box = el("div", "wleave"); panel.appendChild(box);
+    box.append(el("h2", "wbtitle", W.helpMe), el("p", "wbline", W.whyLeave));
+    const t = textInput("", W.writeToAgathe, { multiline: true }); t.className = "wleavewords"; t.maxLength = 2000; t.setAttribute("aria-label", W.writeToAgathe); box.appendChild(t);
+    const acts = el("div", "wleaveacts"), err = el("div", "wnote"); box.append(acts, err);
+    const ask = (reason) => {
+      if (reason && !preview) sendFeedbackNamed("Left: " + reason);
+      acts.hidden = t.hidden = true;
+      alertBox(W.deleteAccountAsk, W.deleteAccountBody, W.deleteEverything, async () => {
+        if (preview) { closeSheet(); return; }
+        $("wAlert").querySelector(".aok").textContent = W.deletingAccount;
+        let ok = false; try { ok = await deleteAccount(); } catch (e) { console.log("account", e); }
+        if (!ok) throw new Error(viaBridge() ? W.unreachable : W.cloudUnreached);
+        closeSheet();
+      }, { onCancel: async () => closeSheet() });
+    };
+    acts.append(quietLine(W.send, () => ask(t.value.trim())), quietLine(W.ratherNot, () => ask(""), true));
+    acts.firstChild.classList.add("cobalt");
+  });
+}
+/// Her account erased everywhere, then this browser (CloudKitService
+/// .deleteAccount): her pieces, her want marks, her lists, both sides of
+/// every follow, the profile last, so that a stop midway can be tried again.
+async function deleteAccount() {
+  const id = me.id, handle = me.profile && me.profile.h;
+  if (!id) return false;
+  if (viaBridge()) { if ((await Bridge().deleteAccount()).deleted !== true) return false; forgetHere(id); window.Account.signOut(); return true; }
+  const names = async (recordType, fieldName) => (await queryAll({ recordType, filterBy: [{ fieldName, comparator: "EQUALS", fieldValue: { value: id } }] }, { resultsLimit: 200, desiredKeys: [fieldName] })).map((r) => r.recordName);
+  const sweep = async () => {
+    const all = [...new Set([].concat(await names("Item", "ownerID"), await names("Rewant", "userID"), await names("List", "ownerID"), await names("Follow", "followerID"), await names("Follow", "followedID")))];
+    const failed = [];
+    for (let i = 0; i < all.length; i += 100) {
+      const res = await db().deleteRecords(all.slice(i, i + 100).map((recordName) => ({ recordName })));
+      if (res.hasErrors) failed.push(...res.errors.filter((e) => e.ckErrorCode !== "NOT_FOUND").map((e) => e.recordName || "?"));
+    }
+    return failed;
+  };
+  let left = await sweep();
+  if (left.length) left = await sweep();
+  if (left.length) { console.log("account: still there", left.length); return false; }
+  if (handle) { const res = await db().deleteRecords([{ recordName: "profile-" + handle }]); if (res.hasErrors && !res.errors.every((e) => e.ckErrorCode === "NOT_FOUND")) return false; }
+  // Agathe's answers to her go too (SED-833).
+  const secret = lsGet(chatSecretKey(id));
+  if (secret) { try { await fetch(CHAT_BASE + "/chat/forget", { method: "POST", headers: { Authorization: "Bearer " + secret } }); } catch (e) {} }
+  forgetHere(id);
+  const b = $("ckSignOut").querySelector(".apple-auth-button, button, [role=button], div"); if (b) b.click();
+  return true;
+}
+function forgetHere() {
+  dropSnapshots();
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith("wantd.") && k !== "wantd.account.v1") localStorage.removeItem(k); } catch (e) {}
+}
+
 async function saveProfile(p, draft, preview) {
   if (preview || DEMO) return "ok";
   const name = draft.name.trim() && draft.name.trim() !== "You" ? draft.name.trim() : p.n;
@@ -3312,7 +3988,7 @@ window.Wishes = {
   },
   // The Friends tab needs the same member: signed in here, once, for both.
   wake() { if (!wired) { wired = true; wireControls(); watchAuth(); } },
-  ownActions,
+  ownActions, originLine,
   isMine: (it) => !!me.id && it.o === me.id && !DEMO,
   setMostWanted,
   findMine: (id) => me.items.find((it) => it.id === id) || null,
@@ -3330,7 +4006,7 @@ window.Wishes = {
     return r && r.fields ? itemFromRecord(r) : null;
   },
   kit: { shareLine, el, $, f, bar, quietLine, labeled, textInput, capsuleField, openSheet, closeSheet, budgetSheet, paintTotal, queryAll, db, me: () => me, W, DEMO, viaBridge, buildDoor,
-         listFromRecord, itemFromRecord, itemsInList, makeWallWith, lockIcon, peopleIcon, saveCopy, deletePiece, alert: alertBox, avatar: avatarNode },
+         listFromRecord, itemFromRecord, itemsInList, makeWallWith, viewsInto, viewColumns, moodWall, occasionLine, lockIcon, peopleIcon, saveCopy, deletePiece, alert: alertBox, avatar: avatarNode },
 };
 REGULAR.addEventListener("change", () => { if (me.id) paint(); });
 // A local try walks the entrance without writing anything (the app's

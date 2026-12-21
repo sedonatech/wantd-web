@@ -108,7 +108,7 @@ function visitPage(o) {
 }
 
 /// The answer to one call of the page, or null for "not known here".
-export function answer(method, url, { chat = "conversation", pledge = true, shared = false, newcomer = false } = {}) {
+export function answer(method, url, { chat = "conversation", pledge = true, shared = false, newcomer = false, santa = false, kept = false, note = false } = {}, body = null) {
   const u = new URL(url);
   const p = u.pathname, q = u.searchParams;
   // ---- The worker (/__api).
@@ -121,6 +121,11 @@ export function answer(method, url, { chat = "conversation", pledge = true, shar
       if (r === "/feed/side") return { items: f.items.slice(0, 24), next: null };
       return { items: f.items.slice(0, 24), profiles: f.profiles, next: null };
     }
+    // The Secret Santa (wishes.js santaPost): who she spoils, the guests' links.
+    if (r === "/santa-mine") return { target: MILA, round: 1, name: "Christmas 2026", budget: 30, currency: "GBP", eventDate: NOW + 8 * D, drawnBy: santa === "invited" ? JONAS : ME, count: 5 };
+    if (r === "/santa-links") return { links: [{ name: "Marie", url: "https://wantd.sedonatech.uk/?santa=1a&t=2b" }] };
+    if (r === "/santa-draw") return { target: MILA, round: 1, count: 3, unsent: [] };
+    if (r === "/santa-leave" || r === "/santa-delete") return { ok: true };
     if (r === "/member") {
       const o = q.get("owner");
       if (o === ME && newcomer) return { profile: null, items: [] };
@@ -142,12 +147,19 @@ export function answer(method, url, { chat = "conversation", pledge = true, shar
   if (p.startsWith("/__bridge/")) {
     const r = p.slice(9);
     if (method !== "GET") {
-      if (r.startsWith("/v1/items/") && method === "PUT") return { item: myItems()[0] };
-      if (r.startsWith("/v1/lists/") && method === "PUT") return { list: myLists()[1] };
+      if (r.endsWith("/received")) return { status: "purchased", unwrappingNote: note ? "Happy birthday Claire. I hope it is the camel one!" : null, unwrappingFrom: note ? "Mila" : null };
+      if (r === "/v1/records") return { saved: ((body && body.saves) || []).map((x) => ({ name: x.name })), deleted: ((body && body.deletes) || []).map((x) => ({ name: x.name })) };
+      if (r === "/v1/me") return { deleted: true };
+      if (r.startsWith("/v1/items/") && method === "PUT") { const id = decodeURIComponent(r.slice(10)); return { item: Object.assign({}, myItems().find((it) => it.id === id) || myItems()[0], body, { id, ownerID: ME }) }; }
+      if (r.startsWith("/v1/lists/") && method === "PUT") return { list: Object.assign(myLists()[1], body, { id: r.split("/")[3] }) };
       return { ok: true };
     }
     if (r === "/v1/me") return { profile: newcomer ? null : rawProfile(ME) };
     if (r === "/v1/me/items") return { items: newcomer ? [] : myItems() };
+    if (r === "/v1/me/santa") return { draws: santa ? [{ group: "4D4D4D4D-0000-4000-8000-000000000001", name: "Christmas 2026", round: 1, budget: 30, currency: "GBP", eventDate: NOW + 8 * D, drawnBy: santa === "invited" ? JONAS : ME, count: 5 }] : [] };
+    if (r.endsWith("/memberships") && r.startsWith("/v1/lists/")) return { memberships: q.get("state") === "accepted" ? [{ memberID: MILA, at: NOW }] : [] };
+    if (r === "/v1/me/lists" && kept) return { lists: myLists().map((l) => l.name === "Home" ? Object.assign(l, { memberIDs: [MILA, JONAS], memberSince: { [MILA]: NOW - 3 * D, [JONAS]: NOW - D }, occasion: "wedding", eventDate: NOW + 200 * D }) : l),
+      sharedWithMe: [{ id: "3C3C3C3C-0000-4000-8000-000000000001", name: "Ski trip", isMain: false, isPrivate: false, memberIDs: [ME, LOU], memberSince: {}, creatorID: MILA, createdAt: NOW - 2 * D }] };
     if (r === "/v1/me/lists") return { lists: myLists(), sharedWithMe: shared ? [{ id: "3C3C3C3C-0000-4000-8000-000000000001", name: "Ski trip", isMain: false, isPrivate: false, memberIDs: [ME], memberSince: { [ME]: NOW - 2 * D }, creatorID: MILA, createdAt: NOW - 2 * D }] : [] };
     if (r === "/v1/me/memberships") return { memberships: [] };
     if (r === "/v1/me/pledges") return { pledges: pledge ? [{ recordName: "pledge-1", token: "fixture-pledge", fromName: "Mila", amount: 150, currencyCode: "GBP", status: "offered" }] : [] };

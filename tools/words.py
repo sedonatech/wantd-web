@@ -17,10 +17,10 @@ Counted sentences come out as a table of plural forms; placeholders become
 {0}, {1} (in the order of the English) and {n} for the count. The page picks
 the forms with Intl.PluralRules (feed/index.html, `words`).
 """
-import json, pathlib, re, sys
+import json, os, pathlib, re, sys
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
-CATALOG = pathlib.Path.home() / "Desktop/WANTD/WANTD/Localizable.xcstrings"
+CATALOG = pathlib.Path(os.environ.get("WANTD_CATALOG") or pathlib.Path.home() / "Desktop/WANTD/WANTD/Localizable.xcstrings")
 EXTRA = HERE / "i18n/web.json"
 OUT = HERE / "feed/words"
 LANGS = "ar ca cs da de el es es-419 fi fr he hi hr hu id it ja ko ms nb nl pl pt-BR pt-PT ro ru sk sv th tr uk vi zh-Hans zh-Hant".split()
@@ -28,6 +28,7 @@ LANGS = "ar ca cs da de el es es-419 fi fr he hi hr hu id it ja ko ms nb nl pl p
 # Web key -> catalog key, where the English text is not the key itself
 # (a function in the page, or a word the catalog spells otherwise).
 # "pair": two catalog keys, with and without a name (sendText).
+# "then": a catalog key, then the name and a full stop (giftFrom).
 MAP = {
     "T": {
         "open": "Open %@", "from": "From %@", "community": "%lld wants from the community",
@@ -43,6 +44,13 @@ MAP = {
         "leavesUntold": "It leaves your wishlist. %@ will not be told.",
         "handleAvailable": "@wtd-%@ is available.",
         "unreadN": "%lld new messages",
+        "giftFrom": ("then", "From "), "nothingIn": "Nothing in %@ yet.", "babyDue": "A baby, due %@.", "weddingDay": "A wedding, %@.", "homeDay": "A new home, %@.",
+        "sharedBy": "Shared by %@.", "leaveAsk": "Leave %@?", "duplicatesN": "%lld duplicates removed.",
+        "rewantedFrom": "Rewanted from %@", "noLongerOn": "No longer on %@'s list",
+        "onlyListVisible": "Only %@ is visible from this link.", "onlyListInstead": "Share only %@ instead",
+        "santaOfYou": "%lld of you", "santaAround": "around %@ each", "santaFor": "for %@", "santaUnsent": "Wantd could not write to %@.",
+        "santaAddEmail": "Add %@ by email", "santaAlready": "%@ is already in.", "santaAroundLine": "Keep it around %@.", "santaForLine": "For %@.",
+        "santaStarted": "%@ started this Secret Santa. Not part of it?",
     },
     "F": {
         "friendsN": "%lld friends", "share": "Share @%@", "wantsN": "%lld wants", "followersN": "%lld followers",
@@ -98,7 +106,7 @@ def main():
     extra = json.loads(EXTRA.read_text(encoding="utf-8"))
     english = read_english_keys()
     OUT.mkdir(parents=True, exist_ok=True)
-    missing = []
+    missing, kept = [], set()
 
     def translate(key, lang):
         e = catalog.get(key)
@@ -115,34 +123,56 @@ def main():
 
     for lang in LANGS:
         words = {}
+        # A word the catalog no longer spells as the page does keeps the
+        # translation already written, said below, never dropped.
+        held = {}
+        f = OUT / f"{lang}.js"
+        if f.exists():
+            held = json.loads(f.read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))
         for dict_name, keys in english.items():
             table = {}
+            def miss(key):
+                old = held.get(dict_name, {}).get(key)
+                if old is None:
+                    missing.append((lang, dict_name, key))
+                else:
+                    table[key] = old
+                    kept.add((dict_name, key))
             for key, en in keys.items():
                 spec = MAP.get(dict_name, {}).get(key)
                 if isinstance(spec, tuple) and spec[0] == "pair":
                     a, b = translate(spec[1], lang), translate(spec[2], lang)
                     if a is None or b is None:
-                        missing.append((lang, dict_name, key)); continue
+                        miss(key); continue
                     table[key] = {"a": a, "b": b}
+                    continue
+                # The word, then the name: two texts side by side in the app.
+                if isinstance(spec, tuple) and spec[0] == "then":
+                    a = translate(spec[1], lang)
+                    if a is None:
+                        miss(key); continue
+                    table[key] = (a.rstrip() + " " if a != a.rstrip() else a) + "{0}."
                     continue
                 if spec is None and key in extra:
                     v = extra[key].get(lang)
                     if v is None:
-                        missing.append((lang, dict_name, key)); continue
+                        miss(key); continue
                     table[key] = v
                     continue
                 cat_key = spec or en
                 if cat_key is None:
-                    missing.append((lang, dict_name, key)); continue
+                    miss(key); continue
                 v = translate(cat_key, lang)
                 if v is None:
-                    missing.append((lang, dict_name, key)); continue
+                    miss(key); continue
                 if isinstance(v, str) and en is not None and v == en and lang != "en":
                     pass   # the same word in that language (Feed, TikTok): kept
                 table[key] = v
             words[dict_name] = table
         js = "window.WANTD_WORDS = " + json.dumps(words, ensure_ascii=False, separators=(",", ":")) + ";\n"
         (OUT / f"{lang}.js").write_text(js, encoding="utf-8")
+    if kept:
+        print("kept as they were:", ", ".join(sorted(f"{d}.{k}" for d, k in kept)))
     if missing:
         for m in missing:
             print("MISSING", *m)

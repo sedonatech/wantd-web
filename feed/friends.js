@@ -69,7 +69,7 @@ const ITEM_KEYS = ["name", "brand", "store", "priceText", "priceAmount", "priceC
 const viaBridge = () => K.viaBridge();
 const Bridge = () => window.Account.bridge;
 const circle = { loaded: false, loading: false, error: null, following: [], mutual: new Set(), friends: [], pending: [], at: 0 };
-const visit = { handle: "", owner: "", profile: null, lists: [], items: [], sections: {}, listID: null, shelf: false, sort: "manual", budget: null, loading: false, notFound: false, seq: 0, following: false, loadedFor: null };
+const visit = { handle: "", owner: "", profile: null, lists: [], items: [], sections: {}, listID: null, shelf: false, sort: "manual", view: "grid", budget: null, loading: false, notFound: false, seq: 0, following: false, loadedFor: null };
 // A list's own link, /@handle?list=<id> (SED-985): the board sends a member
 // signed in here for a "Friends only" list. Opened in her Friends tab when
 // she and its owner follow each other; anyone else goes back to the board,
@@ -534,14 +534,18 @@ function paintVisit() {
     for (const l of visit.lists) { const b = tab(l.name, !visit.shelf && visit.listID === l.id, { shared: l.memberIDs.length > 0 }); b.addEventListener("click", () => { visit.shelf = false; visit.listID = l.id; paintVisit(); }); tabs.appendChild(b); }
     if (hasGranted) { const g = tab(F.granted, visit.shelf); g.addEventListener("click", () => { visit.shelf = true; visit.listID = null; paintVisit(); }); tabs.appendChild(g); }
   }
+  const kept = !visit.shelf && visit.listID ? K.occasionLine(visit.lists.find((l) => l.id === visit.listID)) : "";
+  $("vOccasion").textContent = kept; $("vOccasion").hidden = !kept;
   // What the list in view would cost, as its owner sees it (SED-916).
   if (visit.shelf || visit.loading) $("vTotal").hidden = true; else paintTotal($("vTotal"), visitShown());
   const host = $("vWall"), state = $("vState");
-  host.innerHTML = ""; wall = K.makeWallWith(host, REGULAR.matches ? 5 : 2);
+  K.viewsInto($("vGrid"), visit.view); host.classList.toggle("mood", visit.view === "moodboard");
+  host.innerHTML = ""; wall = K.makeWallWith(host, K.viewColumns(visit.view));
   if (visit.loading && !visit.items.length) { state.hidden = false; state.className = "state"; state.innerHTML = '<div class="spin"></div>'; host.hidden = true; return; }
   const list = visitShown();
-  if (!list.length) { state.hidden = false; state.className = "state serif"; state.textContent = F.nothing; host.hidden = true; return; }
+  if (!list.length) { state.hidden = false; state.className = "state serif"; state.textContent = visit.budget ? K.W.noneInRange : F.nothing; host.hidden = true; return; }
   state.hidden = true; host.hidden = false;
+  if (visit.view === "moodboard") { K.moodWall(wall, list); return; }
   wall.add(list, { counts: countOf, status: (it) => me().loaded && !isMineOrShared(it), star: true });
 }
 
@@ -1326,7 +1330,8 @@ function wire() {
   $("vPledge").textContent = F.pledge; $("vPledge").addEventListener("click", openPledgeSheet);
   $("vFounder").textContent = F.founder;
   $("vNotFoundTitle").textContent = F.notFound; $("vNotFoundBody").textContent = F.checkHandle;
-  $("vSortLabel").textContent = window.Wishes.kit.W.sort; $("vFilterLabel").textContent = window.Wishes.kit.W.filter;
+  $("vSortLabel").textContent = window.Wishes.kit.W.sort; $("vFilterLabel").textContent = window.Wishes.kit.W.filter; $("vGridLabel").textContent = K.W.view;
+  $("vGrid").setAttribute("aria-label", K.W.gridView); $("vGrid").addEventListener("change", () => { visit.view = $("vGrid").value; paintVisit(); });
   const sort = $("vSort");
   for (const [k, label] of [["manual", K.W.sortDefault], ["recent", K.W.sortNewest], ["oldest", K.W.sortOldest], ["priceAsc", K.W.sortPriceUp], ["priceDesc", K.W.sortPriceDown]]) { const o = el("option", null, label); o.value = k; sort.appendChild(o); }
   sort.addEventListener("change", () => { visit.sort = sort.value; paintVisit(); });

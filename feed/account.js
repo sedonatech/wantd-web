@@ -173,6 +173,19 @@ const Bridge = {
     }
     return out;
   },
+  /// Who said yes to a list of hers, or left it; the invitation's own note.
+  listMemberships: async (id, state) => (await api("GET", `/v1/lists/${id}/memberships?state=${state}`)).memberships || [],
+  inviteToList: (id, member, listName, creatorName) => api("PUT", `/v1/lists/${id}/invites/${member}`, { listName, creatorName }),
+  uninviteFromList: (id, member) => api("DELETE", `/v1/lists/${id}/invites/${member}`),
+  /// Records written as the iPhone writes them (SED-950): the first refusal is thrown.
+  async records(saves, deletes) {
+    const r = await api("POST", "/v1/records", { saves: saves || [], deletes: deletes || [] });
+    const no = (r.saved || []).concat(r.deleted || []).find((x) => x.error && x.error !== "NOT_FOUND");
+    if (no) throw new BridgeError(409, no.error);
+    return r;
+  },
+  santa: async () => (await api("GET", "/v1/me/santa")).draws || [],
+  deleteAccount: () => api("DELETE", "/v1/me"),
   sayToList: (id, state, at) => api("PUT", `/v1/lists/${id}/membership`, { state, at }),
   saveItem: async (id, body) => itemOf((await api("PUT", `/v1/items/${id}`, body)).item),
   deleteItem: (id) => api("DELETE", `/v1/items/${id}`),

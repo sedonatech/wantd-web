@@ -11,6 +11,8 @@ export const BLOCKS = [
   { call: "openSheet", kind: "sheet" },
   { call: "budgetSheet", kind: "sheet" },
   { call: "K.budgetSheet", kind: "sheet" },
+  { call: "K.openSheet", kind: "sheet" },
+  { call: "K.alertBox", kind: "dialog" },
   { call: "alertBox", kind: "dialog" },
   { call: "K.alert", kind: "dialog" },
   { call: "openPiece", kind: "overlay" },
@@ -20,8 +22,8 @@ export const BLOCKS = [
   { call: 'el("select"', name: "select", kind: "menu", bare: true },
 ];
 /// The kind of what a root in the markup shows (a .layer, a .pop, a dialog).
-const ROOT_KIND = { wSheet: "sheet", wAlert: "dialog", wEnter: "overlay", piece: "overlay", wMenuBox: "menu", wCopied: "overlay" };
-export const FILES = ["feed/index.html", "feed/wishes.js", "feed/friends.js", "feed/account.js", "feed/carousel.js", "feed/legal.js"];
+const ROOT_KIND = { wSheet: "sheet", wAlert: "dialog", wEnter: "overlay", piece: "overlay", wMenuBox: "menu" };
+export const FILES = ["feed/index.html", "feed/wishes.js", "feed/friends.js", "feed/account.js", "feed/carousel.js", "feed/santa.js", "feed/legal.js"];
 
 const NAMED = [
   /function\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*$/,

@@ -104,7 +104,8 @@ async function shoot(browser, port, s, size, theme, lang) {
   await context.route("**/*", (route) => {
     const req = route.request(), u = req.url();
     if (u.startsWith("https://img.fixture.test/")) return jpegOf(browser, u).then((body) => route.fulfill({ status: 200, contentType: "image/jpeg", headers: { "Access-Control-Allow-Origin": "*" }, body }));
-    const a = answer(req.method(), u, opts);
+    let sent = null; try { sent = req.postDataJSON(); } catch (e) {}
+    const a = answer(req.method(), u, opts, sent);
     if (a) return route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(a) });
     if (u.startsWith(`http://127.0.0.1:${port}/`)) return route.continue();
     return route.abort();   // never the network: shops, Google, Apple, the worker

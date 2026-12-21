@@ -228,10 +228,131 @@ async function read(it) {
 }
 
 // ---------------------------------------------------------------------------
+// The story (StoryBoardCard): her name, six pieces, the address and its code.
+// ---------------------------------------------------------------------------
+/// A QR code for a short address (ISO/IEC 18004: bytes, level M, versions 1
+/// to 6), as the app draws it. Rows of dark squares, null when too long.
+const QR = [[10, 1, 16], [16, 1, 28], [26, 1, 44], [18, 2, 32], [24, 2, 43], [16, 4, 27]];
+function qrCode(text) {
+  const bytes = [...new TextEncoder().encode(text)], v = QR.findIndex(([, blocks, data]) => bytes.length + 2 <= blocks * data);
+  if (v < 0) return null;
+  const [ecc, blocks, data] = QR[v], total = blocks * data, bits = [];
+  const put = (value, n) => { for (let i = n - 1; i >= 0; i--) bits.push((value >> i) & 1); };
+  put(4, 4); put(bytes.length, 8); bytes.forEach((b) => put(b, 8)); put(0, Math.min(4, total * 8 - bits.length));
+  while (bits.length % 8) bits.push(0);
+  for (let pad = 0xEC; bits.length < total * 8; pad ^= 0xEC ^ 0x11) put(pad, 8);
+  const all = Array.from({ length: total }, (_, i) => bits.slice(i * 8, i * 8 + 8).reduce((a, b) => (a << 1) | b, 0));
+  const times = (a, b) => { let z = 0; for (let i = 7; i >= 0; i--) z = ((z << 1) ^ ((z >>> 7) * 0x11D)) ^ (((b >>> i) & 1) * a); return z; };
+  const div = new Array(ecc).fill(0); div[ecc - 1] = 1;
+  for (let k = 0, root = 1; k < ecc; k++) { for (let j = 0; j < ecc; j++) div[j] = times(div[j], root) ^ (j + 1 < ecc ? div[j + 1] : 0); root = times(root, 2); }
+  const rest = (d) => { const out = new Array(ecc).fill(0); for (const b of d) { const f = b ^ out.shift(); out.push(0); for (let i = 0; i < ecc; i++) out[i] ^= times(div[i], f); } return out; };
+  const parts = Array.from({ length: blocks }, (_, i) => all.slice(i * data, (i + 1) * data)), checks = parts.map(rest), stream = [];
+  for (let i = 0; i < data; i++) parts.forEach((p) => stream.push(p[i]));
+  for (let i = 0; i < ecc; i++) checks.forEach((p) => stream.push(p[i]));
+  const size = 21 + 4 * v, grid = () => Array.from({ length: size }, () => new Array(size).fill(false)), fixed = grid(), base = grid();
+  const set = (x, y, dark) => { base[y][x] = dark; fixed[y][x] = true; };
+  for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+  for (const [cx, cy] of [[3, 3], [size - 4, 3], [3, size - 4]]) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+    const x = cx + dx, y = cy + dy, far = Math.max(Math.abs(dx), Math.abs(dy));
+    if (x >= 0 && x < size && y >= 0 && y < size) set(x, y, far !== 2 && far !== 4);
+  }
+  if (v > 0) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(size - 7 + dx, size - 7 + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+  const format = (g, mask, reserve) => {
+    let rem = mask; for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    const f = ((mask << 10) | rem) ^ 0x5412, at = (x, y, i) => { g[y][x] = ((f >>> i) & 1) === 1; if (reserve) fixed[y][x] = true; };
+    for (let i = 0; i <= 5; i++) at(8, i, i);
+    at(8, 7, 6); at(8, 8, 7); at(7, 8, 8);
+    for (let i = 9; i <= 14; i++) at(14 - i, 8, i);
+    for (let i = 0; i <= 7; i++) at(size - 1 - i, 8, i);
+    for (let i = 8; i <= 14; i++) at(8, size - 15 + i, i);
+    g[size - 8][8] = true; if (reserve) fixed[size - 8][8] = true;
+  };
+  format(base, 0, true);
+  let n = 0;
+  for (let right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let step = 0; step < size; step++) for (let j = 0; j < 2; j++) {
+      const x = right - j, y = ((right + 1) & 2) === 0 ? size - 1 - step : step;
+      if (!fixed[y][x] && n < stream.length * 8) { base[y][x] = ((stream[n >>> 3] >>> (7 - (n & 7))) & 1) === 1; n++; }
+    }
+  }
+  const masks = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x) => x % 3 === 0, (x, y) => (x + y) % 3 === 0, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0,
+    (x, y) => (x * y) % 2 + (x * y) % 3 === 0, (x, y) => ((x * y) % 2 + (x * y) % 3) % 2 === 0, (x, y) => ((x + y) % 2 + (x * y) % 3) % 2 === 0];
+  // How hard a camera finds it: long runs, full squares, shapes like the corners, too much of one tone.
+  const CORNER = [1, 0, 1, 1, 1, 0, 1];
+  const penalty = (g) => {
+    let p = 0;
+    for (let turn = 0; turn < 2; turn++) for (let a = 0; a < size; a++) {
+      const line = Array.from({ length: size }, (_, b) => (turn ? g[b][a] : g[a][b]));
+      for (let i = 1, run = 1; i <= size; i++) { if (i < size && line[i] === line[i - 1]) run++; else { if (run >= 5) p += run - 2; run = 1; } }
+      for (let i = 0; i <= size - 7; i++) if (CORNER.every((c, k) => line[i + k] === !!c)) {
+        const light = (from, to) => { for (let k = from; k < to; k++) if (line[k]) return false; return true; };
+        if (light(Math.max(0, i - 4), i)) p += 40;
+        if (light(i + 7, i + 11)) p += 40;
+      }
+    }
+    for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++) if (g[y][x] === g[y][x + 1] && g[y][x] === g[y + 1][x] && g[y][x] === g[y + 1][x + 1]) p += 3;
+    const dark = g.reduce((s, r) => s + r.filter(Boolean).length, 0);
+    return p + Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size)) * 10;
+  };
+  let best = null, least = Infinity;
+  masks.forEach((m, k) => {
+    const g = base.map((r, y) => r.map((d, x) => d !== (!fixed[y][x] && m(x, y)))); format(g, k, false);
+    const p = penalty(g); if (p < least) { least = p; best = g; }
+  });
+  return best;
+}
+const SERIF = 'ui-serif, "Newsreader", "New York", Georgia, serif';
+/// 620 by 1100, twice as dense, measure for measure the app's card.
+async function storyCard(items, who) {
+  const c = canvas(1240, 2200), g = c.getContext("2d"); g.scale(2, 2); g.imageSmoothingQuality = "high";
+  g.fillStyle = "#FAFAFB"; g.fillRect(0, 0, 620, 1100); g.textBaseline = "alphabetic";
+  try { await document.fonts.load('italic 300 44px Newsreader'); } catch (e) {}
+  g.fillStyle = INK; g.font = "italic 300 44px " + SERIF; g.fillText(cut(g, who.name, 528), 46, 106);
+  g.fillStyle = SOFT; g.font = "300 17px " + SANS; g.fillText(cut(g, "@" + who.handle + " · " + who.wants, 528), 46, 137);
+  // Six pictures that can be had, in her own order.
+  const photos = [];
+  for (let i = 0; i < items.length && photos.length < 6; i += 6) photos.push(...(await Promise.all(items.slice(i, i + 6).map((it) => read(it).catch(() => null)))).filter(Boolean));
+  const shown = photos.slice(0, 6), rows = Math.ceil(shown.length / 2), top = 163 + Math.max(0, (790 - rows * 238 + 12) / 2);
+  shown.forEach((p, i) => {
+    const x = 46 + (i % 2) * 270, y = top + Math.floor(i / 2) * 238, w = 258, h = 226, P = p.photo, s = Math.max(w / P.width, h / P.height);
+    g.save(); g.beginPath(); g.roundRect(x, y, w, h, 18); g.clip(); g.fillStyle = "#fff"; g.fillRect(x, y, w, h);
+    g.drawImage(P, x + (w - P.width * s) / 2, y + (h - P.height * s) / 2, P.width * s, P.height * s); g.restore();
+  });
+  const address = "wantd.sedonatech.uk/@" + who.handle;
+  g.fillStyle = COBALT; g.font = "600 30px " + SANS; spaced(g, "-0.5px"); g.fillText("Wantd.", 46, 1018); spaced(g, "0px");
+  g.fillStyle = SOFT; g.font = "300 12px " + SANS; g.fillText(cut(g, address, 430), 46, 1042);
+  const code = qrCode("https://" + address);
+  if (code) {
+    g.save(); g.beginPath(); g.roundRect(490, 960, 84, 84, 8); g.clip(); g.fillStyle = "#fff"; g.fillRect(490, 960, 84, 84);
+    // Whole pixels, or a camera sees seams between the squares.
+    const n = code.length + 2, px = Math.floor(168 / n), off = (168 - px * code.length) / 2; g.scale(0.5, 0.5); g.fillStyle = "#000";
+    code.forEach((r, y) => r.forEach((d, x) => { if (d) g.fillRect(980 + off + x * px, 1920 + off + y * px, px, px); })); g.restore();
+  }
+  return c;
+}
+
+// ---------------------------------------------------------------------------
 // The sheet (CarouselSheet): the pictures, which pieces, and Share.
 // ---------------------------------------------------------------------------
 const jpeg = (c) => new Promise((done) => c.toBlob(done, "image/jpeg", 0.93));
 window.WantdCarousel = {
+  qrCode,
+  /// Drawn when she asks; a phone hands it to its share sheet, a computer
+  /// keeps it among her downloads.
+  async story(button, items, who) {
+    if (button.disabled) return; button.disabled = true;
+    try {
+      const file = new File([await jpeg(await storyCard(items, who))], "Wantd.jpg", { type: "image/jpeg" });
+      button.disabled = false;
+      if (navigator.canShare && matchMedia("(pointer: coarse)").matches && navigator.canShare({ files: [file] })) {
+        // The tap may be spent by the time the picture is drawn: the next one passes it on.
+        try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+      }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    } catch (e) { button.disabled = false; console.log("story", e); }
+  },
   build(panel, items, handle, kit) {
     const { el, W, bar } = kit;
     panel.classList.add("carousel");
