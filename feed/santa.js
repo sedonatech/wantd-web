@@ -13,24 +13,32 @@ const failed = () => K.alertBox(W.didNotGo, W.checkConn, W.ok, async () => {}, {
 
 /// A draw, sent once: an answer that never came is asked about before
 /// anything is drawn again, or every guest would be written to twice with
-/// another name. `from`: the round the circle left from. Null when nothing
-/// was drawn, as far as can be known.
-const unsure = new Set();
-async function drawn(body, from) {
+/// another name. The round it left from is written in this browser before it
+/// leaves, a new circle with it, so that a page closed or read again still
+/// knows. Null when nothing is known to be drawn.
+async function drawn(body, from, circle) {
+  const g = body.group, me = K.me.id, mark = key("from", g), tried = K.get(mark), base = tried == null ? from : Number(tried) || 0;
+  // What stands on the server: a round after that one, none (null), or an
+  // error thrown when it cannot say.
   const standing = async () => {
-    const r = await K.post("/santa-mine", { listUUID: body.group, me: K.me.id });
-    return r && r.target && (r.round || 1) > from ? { target: r.target, round: r.round || 1, count: r.count, unsent: [] } : null;
+    const r = await K.post("/santa-mine", { listUUID: g, me });
+    if (r && r.target) return (r.round || 1) > base ? { target: r.target, round: r.round || 1, count: r.count, unsent: [] } : null;
+    if (r && (r.none || r.left)) return null;
+    throw new Error("santa unknown");
   };
-  // The last try had no answer: never a second draw before knowing.
-  if (unsure.has(body.group)) { let was; try { was = await standing(); } catch (e) { return null; } if (was) { unsure.delete(body.group); return was; } }
-  unsure.add(body.group);
-  try { const out = await K.post("/santa-draw", body); if (out && out.target) { unsure.delete(body.group); return out; } } catch (e) {}
+  const done = (out) => { K.del(mark); return K.me.id === me ? out : null; };
+  if (tried != null) { let was; try { was = await standing(); } catch (e) { return null; } if (was) return done(was); }
+  if (K.me.id !== me) return null;
+  K.set(mark, String(base)); if (circle) keep(Object.assign({ trying: true }, circle));
+  try { const out = await K.post("/santa-draw", body); if (out && out.target) return done(out); } catch (e) {}
   for (const pause of [900, 2500]) {
     await new Promise((r) => setTimeout(r, pause));
-    try { const was = await standing(); if (was) { unsure.delete(body.group); return was; } } catch (e) {}
+    try { const was = await standing(); if (was) return done(was); } catch (e) {}
   }
   return null;
 }
+/// The sheet she drew from is still the one before her.
+const before = (node) => node.isConnected && document.getElementById("wSheet").classList.contains("in");
 const keep = (d) => K.kept((all) => [Object.assign({}, d, { at: Date.now() })].concat(all.filter((x) => x.group !== d.group)));
 const drop = (group) => K.kept((all) => all.filter((x) => x.group !== group));
 
@@ -79,7 +87,7 @@ function hub() {
         again.textContent = W.santaAgain; again.disabled = false;
         if (!out) throw new Error(W.didNotGo + ". " + W.checkConn);
         d.round = out.round || d.round + 1; if (K.kept().some((x) => x.group === d.group)) keep(d); if (out.count) K.set(key("count", d.group), String(out.count));
-        setTimeout(() => told(out.unsent, () => { if (box.isConnected) reveal(d.group); }), 0);
+        setTimeout(() => told(out.unsent, () => { if (before(list)) reveal(d.group); }), 0);
       }), true);
       const end = K.quietLine(W.delete, () => K.alertBox(W.santaDeleteAsk, W.santaDeleteBody, W.delete, async () => {
         const out = await K.post("/santa-delete", { group: d.group, by: K.me.id }).catch(() => null);
@@ -159,13 +167,13 @@ function setup() {
       const amount = typedAmount(budget.value), d = { group, name: name.value.trim() || null, round: 1, budget: amount > 0 ? amount : null, currency: amount > 0 ? K.viewer : null, eventDate, drawnBy: K.me.id, count: 1 + picked.length + guests.length };
       const body = Object.assign({ group, by: K.me.id, lang: K.lang, participants: [K.me.id].concat(picked.map((p) => p.o)) }, named(d));
       if (guests.length) body.guests = guests.map((g) => ({ name: g.name.trim(), email: g.email }));
-      const out = await drawn(body, 0);
+      const out = await drawn(body, 0, d);
       busy = false; go.textContent = W.santaDraw; ready();
       if (!out) { note.textContent = W.didNotGo + ". " + W.checkConn; return; }
       d.round = out.round || 1; d.count = out.count || d.count; K.set(key("count", group), String(d.count));
       K.me.santa = [d].concat(K.me.santa.filter((x) => x.group !== group)); keep(d); K.repaint();
       // She closed the sheet meanwhile: the name waits on her page.
-      told(out.unsent, () => { if (go.isConnected) reveal(group); });
+      told(out.unsent, () => { if (before(go)) reveal(group); });
     });
     const ready = () => { go.disabled = busy || picked.length + guests.length < 1 || guests.some((g) => !g.name.trim()); };
     foot.append(note, go); draw(); drawDay();

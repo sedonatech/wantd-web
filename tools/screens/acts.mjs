@@ -245,6 +245,14 @@ const acts = {
     ok("drawn once", draws === 1, draws); await t.page.goto(`http://127.0.0.1:${port}/feed/?bridge&tab=wishes&lang=en`); await t.page.waitForSelector("#wWall .card"); await t.click("#wMenu"); await t.click("#wSanta"); await t.page.waitForSelector(".santabox", { timeout: 4000 });
     ok("kept after a reload", (await t.page.locator(".santabox").count()) === 1); return t;
   },
+  async "Secret Santa: nothing answers, the page read again, never a second draw"(mode) {
+    if (mode === "ck") return null;
+    let draws = 0, back = false;
+    const t = await open(mode, { santa: false, answer: (m, p) => (p.endsWith("/santa-draw") ? (draws++, { status: 502, error: "cloud" }) : p.endsWith("/santa-mine") ? (back ? { target: MILA, round: 1, drawnBy: ME, count: 2 } : { error: "cloud" }) : p.endsWith("/v1/me/santa") ? { status: 404, error: { code: "not_found" } } : null) });
+    await t.click("#wMenu"); await t.click("#wSanta"); await t.click("#wSheetPanel .wfoot .wbar"); await t.page.locator("#wSheetPanel .wpickrow").first().click(); const go = t.page.locator("#wSheetPanel .wfoot .wbar"); await go.click();
+    await t.page.waitForFunction(() => /did not go through/.test(document.querySelector("#wSheetPanel .wnote").textContent), null, { timeout: 8000 }); await go.click(); await t.page.waitForTimeout(400); ok("not drawn again blind", draws === 1, draws);
+    back = true; await t.page.goto(`http://127.0.0.1:${port}/feed/?bridge&tab=wishes&lang=en`); await t.page.waitForSelector("#wPledges .wpledge"); ok("found again", draws === 1); return t;
+  },
   async "a piece rewanted: the credit"(mode) {
     if (mode !== "ck") return null;
     const t = await open(mode); await t.piece(uuid(5)); await t.page.waitForSelector(".worigin"); ok("the credit", (await t.page.locator(".worigin").innerText()) === "Rewanted from Mila"); await t.click(".worigin"); await t.page.waitForSelector(".worigin.gone"); ok("gone, said", (await t.page.locator(".worigin").innerText()) === "No longer on Mila's list"); return t;

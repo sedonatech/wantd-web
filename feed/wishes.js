@@ -2305,12 +2305,19 @@ async function santaDraws() {
       { resultsLimit: 200, desiredKeys: ["listUUID", "groupName", "round", "budget", "currencyCode", "eventDate", "drawnBy", "participantIDs"] }))
       .map((r) => ({ group: v(r, "listUUID"), name: v(r, "groupName") || null, round: v(r, "round") || 1, budget: v(r, "budget") || null, currency: v(r, "currencyCode") || null, eventDate: v(r, "eventDate") || null, drawnBy: v(r, "drawnBy") || "", count: (v(r, "participantIDs") || []).length }));
   if (me.id !== who) return [];
-  const kept = santaKept();
+  // A draw whose answer never came: the server says whether it stands.
+  for (const d of santaKept().filter((x) => x.trying)) {
+    let r = null; try { r = await santaPost("/santa-mine", { listUUID: d.group, me: who }); } catch (e) {}
+    if (me.id !== who) return [];
+    if (r && r.target) { santaKept((old) => old.map((x) => { if (x.group !== d.group) return x; const y = Object.assign({}, x, { round: r.round || 1, count: r.count || x.count, at: Date.now() }); delete y.trying; return y; })); lsDel(santaKey("from", d.group)); }
+    else if (r && (r.none || r.left) && Date.now() - (d.at || 0) > 120000) { santaKept((old) => old.filter((x) => x.group !== d.group)); lsDel(santaKey("from", d.group)); }
+  }
+  const kept = santaKept().filter((x) => !x.trying);
   if (!all) all = kept;
   else {
     const said = new Set(all.map((d) => String(d.group).toUpperCase()));
     all = all.concat(kept.filter((d) => !said.has(d.group) && Date.now() - (d.at || 0) < 120000));
-    if (kept.length) santaKept((old) => old.filter((d) => Date.now() - (d.at || 0) < 120000));
+    if (kept.length) santaKept((old) => old.filter((d) => d.trying || Date.now() - (d.at || 0) < 120000));
   }
   const out = [];
   for (const d of all) {
