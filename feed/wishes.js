@@ -2219,12 +2219,29 @@ function askGranted(it) {
 /// preview, the piece's photo and name, written by the server for WhatsApp
 /// and the others, as Pinterest's links do. `copied` says so beside the line.
 async function sharePiece(it, copied) {
+  sentPiece(it);
   const url = "https://wantd.sedonatech.uk/i/" + String(it.id).toLowerCase();
   if (navigator.share) {
     try { await navigator.share({ url }); } catch (e) {}
     return;
   }
   try { await navigator.clipboard.writeText(url); if (copied) copied(); } catch (e) {}
+}
+/// Share touched on a piece of hers that only private lists hold: her choice
+/// (SED-1135, Agathe 21/12/2026: "Oui, le montrer"). The server is told, so
+/// that the link shows the piece; a private piece never sent stays silent.
+async function sentPiece(it) {
+  if (DEMO || !me.id || it.o !== me.id) return;
+  const ids = it.l || [], hidden = new Set(me.lists.filter((l) => l.isPrivate).map((l) => l.id));
+  if (!ids.length || !ids.every((id) => hidden.has(id))) return;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 2000));
+    try {
+      const proof = await ratingProof();
+      const r = await fetch(CHAT_BASE + "/sent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ proof, piece: it.id }) });
+      if (r.ok || [400, 401, 403].includes(r.status)) return;
+    } catch (e) { console.log("sent", e); }
+  }
 }
 /// The line "Share", and "Link copied" under it a moment when copied.
 function shareLine(it) {
