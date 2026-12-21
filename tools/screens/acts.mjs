@@ -311,6 +311,28 @@ const acts = {
     ok(`${mode}: Move to front`, (await names())[0] === after[1], await names());
     return t;
   },
+  // SED-1138 (Matilde, 17 October 2026: "Don't show stuff that is already
+  // saved"): two pages of the base made only of what she has, then one mixed.
+  async "the feed never shows what she has"(mode) {
+    const hers = mode === "ck" ? ["https://arket.com/p/1", "https://arket.com/p/3", "https://arket.com/p/5"] : ["https://arket.com/p/a1", "https://cos.com/p/a8", "https://sezane.com/p/a5"];
+    let n = 0; const card = (u) => ({ id: "T-" + ++n, n: "Tail " + n, b: "Brand " + n % 40, s: "Shop " + n % 40, pa: 50, pc: "GBP", u: u || `https://shop${n % 40}.com/p/t${n}`, i: `https://img.fixture.test/t-${n}.svg`, at: NOW - 30 * D - n * 1000, o: [MILA, JONAS, LOU][n % 3], aw: [], ar: 1, l: [] });
+    const allHers = () => Array.from({ length: 120 }, (_, i) => card(hers[i % 3])), pages = [allHers(), allHers(), Array.from({ length: 120 }, (_, i) => card(i % 10 ? "" : hers[i % 3]))], top = [...Array.from({ length: 60 }, () => card()), ...hers.map(card)];
+    const asked = [], t = await open(mode, { answer: (method, path) => path === "/__api/more" ? { items: pages.shift() || [] } : /\/feed\/(first|v2)$/.test(path) ? { v: 2, items: top, profiles: {} } : null });
+    t.page.on("request", (r) => { if (/__api\/more/.test(r.url())) asked.push(new URL(r.url()).searchParams.get("before")); });
+    await t.click("#tabFeed");
+    const ids = () => t.page.evaluate(() => [...document.querySelectorAll("#riverWall .card")].map((c) => c.dataset.id));
+    const own = new Set([...top, ...pages.flat()].filter((c) => hers.includes(c.u)).map((c) => c.id)), clean = async () => { const l = await ids(); return !l.some((id) => own.has(id)) && new Set(l).size === l.length; };
+    await t.page.waitForSelector("#riverWall .card"); ok(`${mode}: the top of the river`, (await ids()).length >= 1 && await clean(), await ids());
+    for (let k = 0; k < 12 && (await ids()).length < 168; k++) { await t.page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await t.page.waitForTimeout(150); }
+    ok(`${mode}: past two pages of hers, the river goes on, none of hers in it`, (await ids()).length === 168 && await clean(), [(await ids()).length, asked, "hers", (await ids()).filter((id) => own.has(id)), "twice", (await ids()).filter((id, i, l) => l.indexOf(id) !== i)]);
+    ok(`${mode}: each page asked once`, new Set(asked).size === asked.length && asked.length >= 3, asked);
+    // Another tab and back: the river has not moved (SED-1104).
+    const was = (await ids()).join(); await t.click("#tabWishes"); await t.page.waitForTimeout(200); await t.click("#tabFeed"); await t.page.waitForTimeout(300);
+    ok(`${mode}: back from the Wishlist, nothing moved`, (await ids()).join() === was && await t.page.evaluate(() => scrollY > 500), [(await ids()).length, await t.page.evaluate(() => scrollY)]);
+    await t.page.setViewportSize({ width: 600, height: 900 }); await t.page.waitForTimeout(300);
+    ok(`${mode}: laid again in two columns, still none of hers`, (await ids()).length === 168 && await clean(), (await ids()).length);
+    return t;
+  },
   async "an empty tab under a price filter"(mode) {
     const t = await open(mode); await t.tab(mode === "ck" ? "Ski trip" : "Ski trip"); if (mode !== "ck") ok("said", (await t.page.locator("#wState").innerText()).startsWith("Nothing in Ski trip yet."), await t.page.locator("#wState").innerText()); return t;
   },
