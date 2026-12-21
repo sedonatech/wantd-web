@@ -11,6 +11,7 @@ const W = words("W", {
   share: "Share", shareLink: "Share link", shareCarousel: "Share as carousel", copied: "Link copied", shareText: "Here is my WANTD wishlist", shareTitle: (n) => `${n}'s WANTD`,
   friendsLink: (n) => `Only your friends see ${n} from this link.`,
   wantsN: (n) => `${n.toLocaleString(LOCALE)} ${n === 1 ? "want" : "wants"}`, followersN: (n) => `${n.toLocaleString(LOCALE)} ${n === 1 ? "follower" : "followers"}`,
+  moveToTop: "Move to top", moveToFront: "Move to front",
   all: "All", edit: "Edit", granted: "Granted", sort: "Sort", filter: "Filter", view: "View", on: "On",
   sortDefault: "Default", sortNewest: "Newest first", sortOldest: "Oldest first", sortPriceUp: "Ascending price", sortPriceDown: "Descending price",
   grid2: "Grid (2 per row)", grid4: "Grid (4 per row)", grid5: "Grid (5 per row)", gridView: "Grid view",
@@ -108,6 +109,7 @@ const CURRENCIES = ["EUR", "GBP", "USD", "CHF", "CAD", "AUD", "SEK", "NOK", "DKK
 const me = {
   id: null,            // her ownerID, CKContainer.userRecordID().recordName
   via: null,           // "ck": Apple, the page reads iCloud as herself; "bridge": Google or email, through the server
+  listOrder: [],       // her lists in the order she gave them (SED-1117), by id
   profile: null,       // { h, n, fr, fg, avatarURL, emoji }
   lists: [],           // { id, name, isMain, isPrivate, memberIDs, creatorID, createdAt, recordName, _tag }
   pending: [],         // lists someone shared with her, still waiting for her yes
@@ -214,7 +216,7 @@ function askNextShare() {
   const next = () => { me.asking = false; me.pending = me.pending.filter((x) => x.id !== l.id); paint(); askNextShare(); };
   alertBox(W.shareAsk(me.pendingNames[l.creatorID] || W.aMember, l.name), "", W.yes, async () => {
     await sayToList(l, "accepted");
-    me.lists = me.lists.concat([l]).sort((a, b) => a.createdAt - b.createdAt);
+    me.lists = inOrder(me.lists.concat([l]));
     next();
   }, { cancelLabel: W.no, onCancel: async () => { await sayToList(l, "left"); next(); } });
 }
@@ -276,7 +278,7 @@ async function load() {
       if (viaBridge()) {
         const [mine, w, m, pl] = await Promise.all([Bridge().mine(), Bridge().words().catch(() => null), getJSON("/member?owner=" + encodeURIComponent(me.id)).catch(() => null), Bridge().pledges().catch(() => [])]);
         items = mine.items; lists = mine.lists; sharedLists = mine.shared; words = w; member = m;
-        profilesRead = mine.profile ? [mine.profile] : [];
+        profilesRead = mine.profile ? [Object.assign(mine.profile, { lo: mine.listOrder })] : [];
         me.pledges = pl;
       } else {
         const [itemsR, mineR, sharedR, profR, m, wordsR] = await Promise.all([
@@ -306,7 +308,7 @@ async function load() {
         }
         profilesRead = profR && profR.map((r) => {
           const x = r.fields || {}; const asset = x.avatarAsset && x.avatarAsset.value && x.avatarAsset.value.downloadURL;
-          return { b: (x.birthday && x.birthday.value) || null, h: (x.handle && x.handle.value) || "", n: (x.displayName && x.displayName.value) || "", avatarURL: asset ? String(asset).replace("${f}", "avatar.jpg") : null, emoji: (x.avatarEmoji && x.avatarEmoji.value) || null, cu: (x.currency && x.currency.value) || null, mf: (x.madeFor && x.madeFor.value) || null };
+          return { b: (x.birthday && x.birthday.value) || null, h: (x.handle && x.handle.value) || "", n: (x.displayName && x.displayName.value) || "", avatarURL: asset ? String(asset).replace("${f}", "avatar.jpg") : null, emoji: (x.avatarEmoji && x.avatarEmoji.value) || null, cu: (x.currency && x.currency.value) || null, mf: (x.madeFor && x.madeFor.value) || null, lo: (x.listOrder && x.listOrder.value) || [] };
         });
       }
       me.items = items.filter((it) => it.n);
@@ -322,7 +324,8 @@ async function load() {
         const door = doorOf(l, me.words.get(String(l.id).toUpperCase()));
         if (door === "in") lists.push(l); else if (door === "asked") pending.push(l);
       }
-      me.lists = lists.sort((a, b) => a.createdAt - b.createdAt);
+      if (profilesRead && profilesRead[0] && Array.isArray(profilesRead[0].lo)) me.listOrder = profilesRead[0].lo;
+      me.lists = inOrder(lists);
       me.pending = pending;
       // A co-owned tab shows the WHOLE list (HomeView): the co-members' pieces
       // come beside hers, never pushed, deduplicated nor deleted by her.
@@ -394,14 +397,14 @@ async function load() {
 const SNAP = "wantd.snapshot.v2.";   // v2: the lists carry their occasion
 function keepSnapshot() {
   if (DEMO || !me.id || !me.profile || !me.profile.h) return;
-  try { localStorage.setItem(SNAP + me.id, JSON.stringify({ at: Date.now(), profile: me.profile, items: me.items, lists: me.lists, extras: me.extras })); } catch (e) {}
+  try { localStorage.setItem(SNAP + me.id, JSON.stringify({ at: Date.now(), profile: me.profile, items: me.items, lists: me.lists, listOrder: me.listOrder, extras: me.extras })); } catch (e) {}
 }
 function restoreSnapshot() {
   if (DEMO) return;
   try {
     const s = JSON.parse(localStorage.getItem(SNAP + me.id) || "null");
     if (!s || !s.profile || !Array.isArray(s.items) || !Array.isArray(s.lists)) return;
-    me.profile = s.profile; me.items = s.items; me.lists = s.lists; me.extras = s.extras || {};
+    me.profile = s.profile; me.items = s.items; me.lists = s.lists; me.listOrder = s.listOrder || []; me.extras = s.extras || {};
     me.loaded = true; me.fromSnapshot = true;
   } catch (e) {}
 }
@@ -580,6 +583,7 @@ function paint() {
   for (const l of me.lists.filter((x) => !x.isMain)) {
     const active = !me.shelf && me.listID === l.id;
     const b = tab(l.name, active, { locked: l.isPrivate, shared: l.memberIDs.length > 0 });
+    b.dataset.id = l.id;
     b.addEventListener("click", () => { me.shelf = false; me.listID = l.id; paintWall(); paintTabs(); });
     tabs.appendChild(b);
     if (active && !DEMO) { const e = el("button", "wedit", W.edit); e.type = "button"; e.addEventListener("click", () => openListSheet(l)); tabs.appendChild(e); }
@@ -682,19 +686,18 @@ function openPledgeChoose(p) {
 }
 function paintTabs() { paint(); }
 
-/// Her own order, by hand (WishlistStore.move): the dragged piece takes the
-/// place of the one it lands on, and the whole order is numbered again;
-/// only the pieces whose number changed are written.
-async function movePiece(draggedID, targetID) {
-  if (draggedID === targetID) return;
-  const ordered = me.items.slice().sort((a, b) => (b.mw ? 1 : 0) - (a.mw ? 1 : 0) || a.si - b.si || b.at - a.at);
-  const from = ordered.findIndex((x) => x.id === draggedID); if (from < 0) return;
-  const [moved] = ordered.splice(from, 1);
-  const at = ordered.findIndex((x) => x.id === targetID); if (at < 0) return;
-  ordered.splice(at, 0, moved);
-  const changed = [];
-  ordered.forEach((x, i) => { if (x.si !== i) { x.si = i; changed.push(x); } });
-  paint();
+/// Her own order, by hand (iOS WishlistStore.place, SED-1127): one order, in
+/// All as in each list. The piece takes a number between its two neighbours:
+/// one write, however many she keeps (order.js).
+const entryOf = (x) => ({ id: x.id, index: x.si, at: x.at, star: !!x.mw, fixed: x.o !== me.id });
+const ownOrder = () => me.sort === "manual" && !me.shelf;
+async function placePiece(id, slot) {
+  const it = me.items.find((x) => x.id === id); if (!it) return;
+  const others = shown().filter((x) => x.id !== id), known = new Set(me.items.map((x) => x.id));
+  const written = window.WantdOrder.place(entryOf(it), slot, others.map(entryOf), me.items.concat(others.filter((x) => !known.has(x.id))).map(entryOf));
+  const changed = me.items.filter((x) => written.has(x.id));
+  for (const x of changed) x.si = written.get(x.id);
+  if (!changed.length || DEMO) return;
   try {
     if (viaBridge()) { for (const x of changed) await Bridge().saveItem(x.id, bridgeBody(x, { sortIndex: x.si })); }
     else for (let i = 0; i < changed.length; i += 50) {
@@ -703,42 +706,82 @@ async function movePiece(draggedID, targetID) {
       if (res.hasErrors) throw new Error(res.errors.map((e) => e.ckErrorCode).join(", "));
       for (const r of res.records) { const x = me.items.find((y) => y.id === r.recordName); if (x) x._tag = r.recordChangeTag; }
     }
+    keepSnapshot();
   } catch (e) { console.log("reorder failed", e); load(); }
 }
-/// The gesture: on a computer the card is dragged; on a phone a long press
-/// lifts it, then it follows the finger. Only in her own order.
-function wireReorder(host) {
-  if (DEMO || me.sort !== "manual" || me.shelf || me.view === "moodboard") return;
-  const cards = [...host.querySelectorAll(".card")].filter((c) => me.items.some((x) => x.id === c.dataset.id && x.o === me.id));
-  for (const c of cards) {
-    c.draggable = true;
-    c.addEventListener("dragstart", (e) => { c.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.dataset.id); });
-    c.addEventListener("dragend", () => { c.classList.remove("dragging"); host.querySelectorAll(".dropat").forEach((x) => x.classList.remove("dropat")); });
-    c.addEventListener("dragover", (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (!c.classList.contains("dragging")) c.classList.add("dropat"); });
-    c.addEventListener("dragleave", () => c.classList.remove("dropat"));
-    c.addEventListener("drop", (e) => { e.preventDefault(); const id = e.dataTransfer.getData("text/plain"); c.classList.remove("dropat"); if (id) movePiece(id, c.dataset.id); });
-    // The phone: a long press, then the finger.
-    let timer = null, lifted = false, ghost = null;
-    const end = () => { clearTimeout(timer); if (ghost) { ghost.remove(); ghost = null; } c.classList.remove("dragging"); host.querySelectorAll(".dropat").forEach((x) => x.classList.remove("dropat")); lifted = false; };
-    c.addEventListener("touchstart", (e) => {
-      if (e.touches.length !== 1) return;
-      timer = setTimeout(() => { lifted = true; c.classList.add("dragging"); ghost = c.cloneNode(true); ghost.style.cssText = "position:fixed;pointer-events:none;width:" + c.offsetWidth + "px;opacity:0.9;z-index:70;left:0;top:0"; document.body.appendChild(ghost); }, 350);   // layer-exempt: the card under her finger while she moves it, not a surface
-    }, { passive: true });
-    c.addEventListener("touchmove", (e) => {
-      if (!lifted) { clearTimeout(timer); return; }
-      e.preventDefault();
-      const t = e.touches[0];
-      ghost.style.transform = `translate(${t.clientX - c.offsetWidth / 2}px, ${t.clientY - 40}px)`;
-      const under = document.elementFromPoint(t.clientX, t.clientY); const over = under && under.closest(".card");
-      host.querySelectorAll(".dropat").forEach((x) => { if (x !== over) x.classList.remove("dropat"); });
-      if (over && over !== c) over.classList.add("dropat");
-    }, { passive: false });
-    c.addEventListener("touchend", (e) => {
-      if (lifted) { const t = e.changedTouches[0]; const under = document.elementFromPoint(t.clientX, t.clientY); const over = under && under.closest(".card"); if (over && over !== c) movePiece(c.dataset.id, over.dataset.id); }
-      end();
-    });
-    c.addEventListener("touchcancel", end);
-  }
+const topSlot = (it) => window.WantdOrder.clamp(0, !!it.mw, shown().filter((x) => x.id !== it.id).map(entryOf));
+/// The same, without the slide: null where it says nothing.
+function moveToTopLine(it) {
+  if (!ownOrder() || it.o !== me.id || isHad(it)) return null;
+  const now = shown().findIndex((x) => x.id === it.id);
+  if (now < 0 || now === topSlot(it)) return null;
+  return quietLine(W.moveToTop, () => { placePiece(it.id, 0); closePiece(); paintWall(); scrollTo({ top: 0, behavior: "smooth" }); });
+}
+
+/// Her lists in her order (iOS placeList, SED-1117), written on her profile,
+/// that field alone: a shared list's place among HER tabs is hers.
+const inOrder = (lists) => window.WantdOrder.arrange(lists, me.listOrder);
+async function placeList(id, slot) {
+  const named = me.lists.filter((x) => !x.isMain).map((x) => x.id), next = named.filter((x) => x !== id);
+  next.splice(Math.max(0, Math.min(slot, next.length)), 0, id);
+  if (next.join() === named.join()) return;
+  me.listOrder = next; me.lists = inOrder(me.lists);
+  paintTabs();
+  const p = me.profile;
+  if (DEMO || !p || !p.h) return;
+  try {
+    if (viaBridge()) await Bridge().saveListOrder(next);
+    else {
+      const got = await db().fetchRecords([{ recordName: "profile-" + p.h }]);
+      const r = got.records && got.records[0];
+      if (!r || !r.fields || v(r, "ownerID") !== me.id) throw new Error("profile not read");
+      const out = await db().saveRecords([{ recordType: "Profile", recordName: r.recordName, recordChangeTag: r.recordChangeTag, fields: { listOrder: f(next, "STRING_LIST") } }]);
+      if (out.hasErrors) throw new Error(out.errors.map((e) => e.ckErrorCode).join(", "));
+    }
+    keepSnapshot();
+  } catch (e) { console.log("lists order not written", e); }
+}
+
+/// Hold, then slide (iOS HoldAndDrag): once for the wall, once for the tabs;
+/// both elements live as long as the page.
+function wireReorder() {
+  const host = $("wWall"), tabs = $("wTabs");
+  window.WantdOrder.wire(host, {
+    selector: ".card, .moodcell",
+    order: () => shown().map((x) => x.id),
+    mayMove: (id) => ownOrder() && me.items.some((x) => x.id === id && x.o === me.id),
+    allowed: (slot, id) => { const it = me.items.find((x) => x.id === id); return window.WantdOrder.clamp(slot, !!it.mw, shown().filter((x) => x.id !== id).map(entryOf)); },
+    show: (ids) => {
+      const nodes = new Map([...host.querySelectorAll(".card, .moodcell")].map((n) => [n.dataset.id, n])), at = new Map(shown().map((x) => [x.id, x]));
+      const heights = wall.cols.map(() => 0); let k = 0;
+      for (const id of ids) {
+        const n = nodes.get(id), it = at.get(id); if (!n || !it) continue;
+        let c = 0;
+        if (me.view === "moodboard") { c = k % heights.length; k += 1; }
+        else { for (let j = 1; j < heights.length; j++) if (heights[j] < heights[c]) c = j; heights[c] += ratioOf(it) * 100 + 92; }
+        wall.cols[c].appendChild(n);
+      }
+    },
+    // The cards already stand where she put them: nothing is torn down.
+    drop: (id, slot) => { placePiece(id, slot); wallKey = keyOfWall(shown()); },
+  });
+  window.WantdOrder.wire(tabs, {
+    selector: ".wtab[data-id]", sideways: true,
+    order: () => me.lists.filter((x) => !x.isMain).map((x) => x.id),
+    mayMove: () => true, allowed: (slot) => slot,
+    show: (ids) => {
+      const nodes = new Map([...tabs.querySelectorAll(".wtab[data-id]")].map((n) => [n.dataset.id, n]));
+      let after = tabs.firstElementChild;
+      for (const id of ids) {
+        const n = nodes.get(id); if (!n) continue;
+        const edit = n.nextElementSibling && n.nextElementSibling.classList.contains("wedit") ? n.nextElementSibling : null;
+        after.after(n); after = n;
+        if (edit) { after.after(edit); after = edit; }
+      }
+    },
+    held: DEMO ? null : (id) => { const l = me.lists.find((x) => x.id === id); if (l) openListSheet(l); },
+    drop: (id, slot) => placeList(id, slot),
+  });
 }
 /// The pieces a carousel is made from (SharePreviewSheet.carouselItems,
 /// SED-786): the list she has open, whoever it is shown to (she picks each
@@ -816,13 +859,14 @@ async function shareMine(l) {
   return true;
 }
 let wallKey = "";
+const keyOfWall = (list) => JSON.stringify([me.loading && !me.loaded, me.error || "", me.shelf, me.listID, me.view, viewColumns(me.view), !!me.budget,
+  list.map((it) => [it.id, it.st, it.n, it.pt, it.i, it.ia, it.rb, it.note ? 1 : 0, it.gift ? 1 : 0, it.l, wantedCount(it)])]);
 function paintWall() {
   const host = $("wWall"), state = $("wState");
   const list = shown();
   // The same picture as last time stays as it is: no card is torn down to
   // be rebuilt (every photo would blink on each return to the tab).
-  const key = JSON.stringify([me.loading && !me.loaded, me.error || "", me.shelf, me.listID, me.view, viewColumns(me.view), !!me.budget,
-    list.map((it) => [it.id, it.st, it.n, it.pt, it.i, it.ia, it.rb, it.note ? 1 : 0, it.gift ? 1 : 0, it.l, wantedCount(it)])]);
+  const key = keyOfWall(list);
   if (key === wallKey && host.childElementCount) return;
   wallKey = key;
   host.classList.toggle("single", me.view === "single" && !REGULAR.matches); host.classList.toggle("mood", me.view === "moodboard");
@@ -843,7 +887,6 @@ function paintWall() {
   state.hidden = true; host.hidden = false;
   if (me.view === "moodboard") { moodWall(wall, list); return; }
   wall.add(list, { counts: wantedCount, own: true, star: true });
-  wireReorder(host);
 }
 /// The three ways to look at a list (WishView): a grid, one wide (a phone) or
 /// four a row (a wide screen), and the moodboard, photos alone.
@@ -1927,6 +1970,8 @@ function openListSheet(existing, onCreated) {
       } catch (e) { busy = false; go.disabled = false; err.textContent = String(e && (e.message || e)); }
     });
     if (mine) foot.appendChild(go);
+    // Her order without the slide (SED-1117); a shared list too: its place among her tabs is hers.
+    if (existing && !existing.isMain && (me.lists.find((x) => !x.isMain) || {}).id !== existing.id) foot.appendChild(quietLine(W.moveToFront, () => { closeSheet(); placeList(existing.id, 0); }, true));
     if (existing && mine) {
       // One question, two ways to say yes (HomeView's alert): only wants
       // living exclusively on this list go with it (Agathe, 2026-08-28).
@@ -2225,7 +2270,7 @@ function ownActions(it) {
   });
   if (had) granted.classList.add("cobalt");
   const del = quietLine(it.rf ? W.unwant : W.delete, () => confirmDelete(it));
-  return [edit, lists, shareLine(it), granted, del];
+  return [edit, lists, shareLine(it), moveToTopLine(it), granted, del].filter(Boolean);
 }
 
 // ---------------------------------------------------------------------------
@@ -3740,7 +3785,7 @@ function signedIn(identity) {
   const was = me.id;
   me.id = identity && identity.userRecordName;
   me.via = me.id ? (identity.via === "bridge" ? "bridge" : "ck") : null;
-  me.loaded = false; me.items = []; me.lists = []; me.extras = {}; me.profile = null; me.pending = []; me.words = new Map(); me.asking = false; me.newcomer = false; me.santa = []; me.pledges = []; followed = { me: "", people: null }; saidYes.clear(); listSaidAt.clear();
+  me.loaded = false; me.items = []; me.lists = []; me.listOrder = []; me.extras = {}; me.profile = null; me.pending = []; me.words = new Map(); me.asking = false; me.newcomer = false; me.santa = []; me.pledges = []; followed = { me: "", people: null }; saidYes.clear(); listSaidAt.clear();
   me.fromSnapshot = false;
   if (me.id) restoreSnapshot();
   else if (was) { dropSnapshots(); forgetChatHere(); }   // she signed out: nothing of hers stays here
@@ -4056,11 +4101,11 @@ window.Wishes = {
   // A list her own link named opens on its tab (Agathe, 2026-11-20).
   enter(listID) {
     if (listID) pendingListID = String(listID).toUpperCase();
-    if (!wired) { wired = true; wireControls(); watchAuth(); }
+    if (!wired) { wired = true; wireControls(); wireReorder(); watchAuth(); }
     paint();
   },
   // The Friends tab needs the same member: signed in here, once, for both.
-  wake() { if (!wired) { wired = true; wireControls(); watchAuth(); } },
+  wake() { if (!wired) { wired = true; wireControls(); wireReorder(); watchAuth(); } },
   ownActions, originLine,
   isMine: (it) => !!me.id && it.o === me.id && !DEMO,
   setMostWanted,

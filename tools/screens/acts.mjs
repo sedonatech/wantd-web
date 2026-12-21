@@ -257,6 +257,60 @@ const acts = {
     if (mode !== "ck") return null;
     const t = await open(mode); await t.piece(uuid(5)); await t.page.waitForSelector(".worigin"); ok("the credit", (await t.page.locator(".worigin").innerText()) === "Rewanted from Mila"); await t.click(".worigin"); await t.page.waitForSelector(".worigin.gone"); ok("gone, said", (await t.page.locator(".worigin").innerText()) === "No longer on Mila's list"); return t;
   },
+  async "her own order: a piece slid with the mouse"(mode) {
+    const t = await open(mode), cards = () => t.page.evaluate(() => [...document.querySelectorAll("#wWall .card")].map((n) => n.dataset.id));
+    const box = (id) => t.page.locator(`#wWall .card[data-id="${id}"]`).boundingBox(), row = async () => { const at = []; for (const id of await cards()) { const b = await box(id); at.push([Math.round(b.y), b.x, id]); } return at.sort((x, y) => x[0] - y[0] || x[1] - y[1]).map((x) => x[2]); };
+    await t.page.waitForTimeout(700);
+    const before = await row(), [star, second, third] = before, writes = () => t.sent.filter((x) => x.method === "PUT" && x.path.startsWith("/v1/items/")).length;
+    const from = await box(third), to = await box(star);
+    await t.page.mouse.move(from.x + 60, from.y + 60); await t.page.mouse.down(); await t.page.mouse.move(to.x + 90, to.y + 40, { steps: 12 }); await t.page.waitForTimeout(500);
+    ok(`${mode}: in hand`, (await t.page.locator(".inhand").count()) === 1 && (await t.page.locator("#wWall .card.away").getAttribute("data-id")) === third);
+    if (process.env.ACT_SHOTS) await t.page.screenshot({ path: `${process.env.ACT_SHOTS}/${mode}-piece.png` });
+    await t.page.mouse.up(); await t.page.waitForTimeout(500);
+    const after = await row(); ok(`${mode}: right after the star`, after[0] === star && after[1] === third && after[2] === second, [before, after]);
+    ok(`${mode}: the piece did not open`, !(await t.page.locator("#piece.in").count()) && !(await t.page.locator(".inhand").count()));
+    if (mode === "bridge") { ok("one write", writes() === 1, writes()); ok("the number between", t.last((x) => x.method === "PUT").body.sortIndex < 1); }
+    else ok("ck: one write", (await t.page.evaluate(() => window.__log.filter((x) => x[1] === "Item").length)) === 1);
+    // Escape gives it back; a click still opens the piece.
+    const c = await box(second); await t.page.mouse.move(c.x + 60, c.y + 60); await t.page.mouse.down(); await t.page.mouse.move(to.x + 60, to.y + 300, { steps: 8 }); await t.page.waitForTimeout(400); await t.page.keyboard.press("Escape"); await t.page.mouse.up(); await t.page.waitForTimeout(500);
+    ok(`${mode}: Escape puts it back`, (await row()).join() === after.join());
+    await t.page.locator(`#wWall .card[data-id="${second}"] .photo`).click(); await t.page.waitForSelector("#piece.in"); await t.line("Move to top"); await t.page.waitForTimeout(700);
+    ok(`${mode}: Move to top`, (await row())[1] === second, await row());
+    return t;
+  },
+  async "her own order: a finger holds, slides, or only scrolls"(mode) {
+    if (mode === "ck") return null;
+    const t = await open(mode); await t.page.setViewportSize({ width: 390, height: 844 }); await t.page.waitForTimeout(400);
+    const cdp = await t.context.newCDPSession(t.page), touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    const ids = () => t.page.evaluate(() => [...document.querySelectorAll("#wWall .card")].map((n) => { const r = n.getBoundingClientRect(); return [Math.round(r.top + scrollY), r.left, n.dataset.id]; }).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]));
+    const box = (id) => t.page.locator(`#wWall .card[data-id="${id}"]`).boundingBox(), before = await ids(), writes = () => t.sent.filter((x) => x.method === "PUT" && x.path.startsWith("/v1/items/")).length;
+    let a = await box(before[2]), b = await box(before[1]);
+    await touch("touchStart", a.x + 50, a.y + 60); await t.page.waitForTimeout(450);
+    for (let k = 1; k <= 10; k++) { await touch("touchMove", a.x + 50 + (b.x + 60 - a.x - 50) * k / 10, a.y + 60 + (b.y + 40 - a.y - 60) * k / 10); await t.page.waitForTimeout(16); }
+    await t.page.waitForTimeout(450); ok("finger: in hand", (await t.page.locator(".inhand").count()) === 1); if (process.env.ACT_SHOTS) await t.page.screenshot({ path: `${process.env.ACT_SHOTS}/finger.png` });
+    await touch("touchEnd"); await t.page.waitForTimeout(500);
+    ok("finger: moved", (await ids())[1] === before[2] && writes() === 1, [before, await ids(), writes()]);
+    // Held and let go: nothing opens, nothing moves. Swiped: nothing moves.
+    const now = (await ids()).join(); a = await box(before[2]); await touch("touchStart", a.x + 50, a.y + 60); await t.page.waitForTimeout(450); await touch("touchEnd"); await t.page.waitForTimeout(300);
+    ok("finger: a hold alone opens nothing", !(await t.page.locator("#piece.in").count()) && (await ids()).join() === now);
+    await touch("touchStart", 200, 600); for (let k = 1; k <= 8; k++) { await touch("touchMove", 200, 600 - 30 * k); await t.page.waitForTimeout(16); } await touch("touchEnd"); await t.page.waitForTimeout(300);
+    ok("finger: a swipe moves nothing", !(await t.page.locator(".inhand").count()) && (await ids()).join() === now && writes() === 1);
+    return t;
+  },
+  async "her lists in her order"(mode) {
+    const t = await open(mode), names = () => t.page.evaluate(() => [...document.querySelectorAll("#wTabs .wtab[data-id]")].map((n) => n.textContent));
+    const before = await names(), last = await t.page.locator("#wTabs .wtab[data-id]").last().boundingBox(), first = await t.page.locator("#wTabs .wtab[data-id]").first().boundingBox();
+    await t.page.mouse.move(last.x + 10, last.y + 8); await t.page.mouse.down(); await t.page.mouse.move(first.x + 2, first.y + 12, { steps: 10 }); await t.page.waitForTimeout(450);
+    if (process.env.ACT_SHOTS) await t.page.screenshot({ path: `${process.env.ACT_SHOTS}/${mode}-list.png`, clip: { x: 0, y: 0, width: 700, height: 300 } });
+    await t.page.mouse.up(); await t.page.waitForTimeout(600);
+    const after = await names(); ok(`${mode}: the last list first`, after[0] === before.at(-1) && after.length === before.length, [before, after]);
+    if (mode === "bridge") ok("its order sent", t.last((x) => x.path === "/v1/me/list-order").body.listOrder.length === before.length, t.sent.map((x) => x.path));
+    else { const r = await t.rec("profile-wtd-claire"); ok("ck: on her profile, alone", r.listOrder.length === before.length && r.displayName === "Claire", r); }
+    await t.tab(after[1]); await t.click(".wedit"); await t.page.locator("#wSheetPanel .wline", { hasText: "Move to front" }).click(); await t.page.waitForTimeout(500);
+    ok(`${mode}: Move to front`, (await names())[0] === after[1], await names());
+    return t;
+  },
   async "an empty tab under a price filter"(mode) {
     const t = await open(mode); await t.tab(mode === "ck" ? "Ski trip" : "Ski trip"); if (mode !== "ck") ok("said", (await t.page.locator("#wState").innerText()).startsWith("Nothing in Ski trip yet."), await t.page.locator("#wState").innerText()); return t;
   },

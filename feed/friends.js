@@ -419,7 +419,7 @@ async function openProfile(handle) {
         queryAll({ recordType: "List", filterBy: [{ fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: person.o } }] }, { resultsLimit: 200 }).catch(() => []),
         queryAll({ recordType: "List", filterBy: [{ fieldName: "memberIDs", comparator: "LIST_CONTAINS", fieldValue: { value: person.o } }] }, { resultsLimit: 200 }).catch(() => []),
         queryAll({ recordType: "Item", filterBy: [{ fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: person.o } }] }, { resultsLimit: 200, desiredKeys: ITEM_KEYS }),
-        queryAll({ recordType: "Profile", filterBy: [{ fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: person.o } }] }, { resultsLimit: 5, desiredKeys: ["avatarAsset", "avatarEmoji"] }).catch(() => []),
+        queryAll({ recordType: "Profile", filterBy: [{ fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: person.o } }] }, { resultsLimit: 5, desiredKeys: ["avatarAsset", "avatarEmoji", "listOrder"] }).catch(() => []),
       ]);
       if (seq !== visit.seq) return;
       // Friends = they follow each other (SED-985, VisitProfileView): her
@@ -442,6 +442,8 @@ async function openProfile(handle) {
       const privateIDs = new Set(rows.map(K.listFromRecord).filter((l) => !opens(l)).map((l) => l.id));
       items = own.map(K.itemFromRecord).filter((it) => it.n && it.u !== undefined && !((it.l || []).length && (it.l || []).every((id) => privateIDs.has(id))));
       const av = profiles[0] && profiles[0].fields;
+      // Her lists in the order she gave them (SED-1117); through the bridge they arrive in it.
+      visible = window.WantdOrder.arrange(visible, av && av.listOrder && av.listOrder.value);
       if (av && av.avatarAsset && av.avatarAsset.value && av.avatarAsset.value.downloadURL) visit.profile.avatarURL = String(av.avatarAsset.value.downloadURL).replace("${f}", "avatar.jpg");
     }
     if (seq !== visit.seq) return;
@@ -457,7 +459,7 @@ async function openProfile(handle) {
     // must read as such before anyone gifts it.
     let mainSeen = false;
     visit.lists = visible.filter((l) => { if (!l.isMain) return true; if (mainSeen) return false; mainSeen = true; return true; })
-      .filter((l) => !l.isMain).sort((a, b) => a.createdAt - b.createdAt);
+      .filter((l) => !l.isMain);
     const sharedIDs = new Set(visible.filter((l) => (l.memberIDs || []).length).map((l) => l.id));
     visit.items = items.filter((it) => !(it.l || []).some((id) => sharedIDs.has(id))).map((it) => Object.assign(it, { _visited: true }));
     visit.loading = false;

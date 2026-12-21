@@ -170,8 +170,9 @@ const Bridge = {
   me: () => api("GET", "/v1/me"),
   async mine() {
     const [items, lists, meR] = await Promise.all([api("GET", "/v1/me/items"), api("GET", "/v1/me/lists"), api("GET", "/v1/me")]);
-    return { items: (items.items || []).map(itemOf), lists: (lists.lists || []).map(listOf), shared: (lists.sharedWithMe || []).map(listOf), profile: profileOf(meR.profile) };
+    return { items: (items.items || []).map(itemOf), lists: (lists.lists || []).map(listOf), shared: (lists.sharedWithMe || []).map(listOf), profile: profileOf(meR.profile), listOrder: meR.listOrder || [] };
   },
+  saveListOrder: (listOrder) => api("PUT", "/v1/me/list-order", { listOrder }),
   lists: async () => ((await api("GET", "/v1/me/lists")).lists || []).map(listOf),
   /// Her word on the lists shared with her: LISTUUID -> { state, at }.
   async words() {

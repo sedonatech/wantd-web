@@ -1542,7 +1542,10 @@ async function loadWishlist(handle) {
       }
     }
   } catch (e) { /* incomplete, not leaky */ }
-  publicLists.sort((a, b) => (b.main - a.main) || a.name.localeCompare(b.name));
+  // In the order she gave them (SED-1117); those she never moved, by name.
+  const rank = new Map((pf.listOrder?.value || []).map((x, i) => [String(x).toUpperCase(), i]));
+  const at = (l) => rank.get(String(l.uuid).toUpperCase()) ?? Infinity;
+  publicLists.sort((a, b) => (b.main - a.main) || (at(a) === at(b) ? 0 : at(a) - at(b)) || a.name.localeCompare(b.name));
 
   // Who keeps each shared list, so every shared card can say so: a gift on a
   // co-owned list pleases two people, and the giver deserves to know it
