@@ -1162,7 +1162,16 @@ function openAddSheet() {
       let s = shop.value.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0].replace(/\s+/g, "");
       if (!s) return;
       if (!s.includes(".")) s += ".com";
-      window.open(shopURL("https://" + s + "/", { brand: s.split(".")[0], name: "" }), "_blank", "noopener");
+      const to = (items) => shopURL(shopHome(s, items), { brand: s.split(".")[0], name: "" });
+      // The tab opens on her key, then goes where members save this shop:
+      // a few exist only behind www (SED-1120). A second at most.
+      const tab = siteOf(s) === s ? window.open("", "_blank") : null;
+      if (!tab) { window.open(to([]), "_blank", "noopener"); return; }
+      tab.opener = null;
+      Promise.race([
+        getJSON("/store?host=" + encodeURIComponent(s) + "&limit=12", 1).then((page) => (page && page.items) || []).catch(() => []),
+        new Promise((done) => setTimeout(() => done([]), 1000)),
+      ]).then((items) => { tab.location.replace(to(items)); });
     });
     setTimeout(() => url.focus({ preventScroll: true }), 50);
   });

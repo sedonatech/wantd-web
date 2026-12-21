@@ -2730,7 +2730,15 @@ function storeNameFor(host, hint) {
 // A partner's number is the worker's: the shop's articles members want, the
 // same in either order (Agathe, 12 Dec 2026: "53+ puis 95+, ça n'a pas de
 // sens"); else what the page holds so far.
+// A shop is known by its bare domain, and a few exist only behind www
+// (victoriassecret.co.uk has no address at all, SED-1120): when members save
+// it at www and never at the bare one, www is where it opens.
+function shopHome(host, items) {
+  const seen = new Set((items || []).map((it) => { try { return new URL(it.u).hostname.toLowerCase(); } catch (e) { return ""; } }));
+  return "https://" + (seen.has("www." + host) && !seen.has(host) ? "www." : "") + host + "/";
+}
 function storeHeader() {
+  document.getElementById("storeOpen").href = shopURL(shopHome(store.host, store.items), { brand: store.name, name: "" });
   const n = store.items.length;
   document.getElementById("storeCount").textContent = store.count != null ? T.community(store.count, false)
     : n ? T.community(n, !store.exhausted) : T.wanting;
@@ -2760,7 +2768,6 @@ async function openStore(host, hint, keepOrder) {
   orderEl.querySelectorAll("button").forEach((b) => { const on = b.dataset.order === store.order; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
   const open = document.getElementById("storeOpen");
   open.textContent = store.partner ? T.shopAt(host) : T.open(host);
-  open.href = shopURL("https://" + host + "/", { brand: store.name, name: "" });
   storeHeader();
   const st = document.getElementById("storeState"); st.hidden = true;
   await storeMore(seq);
@@ -3331,7 +3338,7 @@ REGULAR.addEventListener("change", () => {
 });
 </script>
 <script src="/feed/account.js?v=14"></script>
-<script src="/feed/wishes.js?v=58"></script>
+<script src="/feed/wishes.js?v=59"></script>
 <script src="/feed/friends.js?v=26"></script>
 </body>
 </html>
