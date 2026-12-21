@@ -235,10 +235,13 @@ function bridgeBody(it, changes) {
   if (it.rf) body.rewantedFrom = it.rf;
   return Object.assign(body, changes || {});
 }
+const ITEM_FIELDS = ["name", "brand", "store", "priceText", "priceAmount", "priceCurrency", "priceWas", "urlString", "status", "addedAt", "sortIndex", "reservedBy", "listIDs", "personalNote", "alsoWantedBy", "imageCandidateURLs", "imageURLString", "ownerID", "rewantedFrom", "ownPhoto", "imageAsset", "netContent", "netContentFor", "mostWanted"];
+/// Her own pieces, read now (fetchItems(ownerID:)).
+const herItems = async () => (await queryAll({ recordType: "Item", filterBy: [{ fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: me.id } }] }, { resultsLimit: 200, desiredKeys: ITEM_FIELDS })).map(itemFromRecord);
 /// Every piece filed on a list, whoever wrote it (fetchItems(inList:)).
 async function itemsInList(listID) {
   const rows = await queryAll({ recordType: "Item", filterBy: [{ fieldName: "listIDs", comparator: "LIST_CONTAINS", fieldValue: { value: listID } }] },
-    { resultsLimit: 200, desiredKeys: ["name", "brand", "store", "priceText", "priceAmount", "priceCurrency", "priceWas", "urlString", "status", "addedAt", "sortIndex", "reservedBy", "listIDs", "personalNote", "alsoWantedBy", "imageCandidateURLs", "imageURLString", "ownerID", "rewantedFrom", "ownPhoto", "imageAsset", "netContent", "netContentFor", "mostWanted"] });
+    { resultsLimit: 200, desiredKeys: ITEM_FIELDS });
   return rows.map(itemFromRecord);
 }
 async function queryAll(query, options) {
@@ -277,8 +280,7 @@ async function load() {
         me.pledges = pl;
       } else {
         const [itemsR, mineR, sharedR, profR, m, wordsR] = await Promise.all([
-          queryAll({ recordType: "Item", filterBy: [{ fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: me.id } }] },
-                   { resultsLimit: 200, desiredKeys: ["name", "brand", "store", "priceText", "priceAmount", "priceCurrency", "priceWas", "urlString", "status", "addedAt", "sortIndex", "reservedBy", "listIDs", "personalNote", "alsoWantedBy", "imageCandidateURLs", "imageURLString", "ownerID", "rewantedFrom", "ownPhoto", "imageAsset", "netContent", "netContentFor", "mostWanted"] }),
+          herItems(),
           queryAll({ recordType: "List", filterBy: [{ fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: me.id } }] }, { resultsLimit: 200 }),
           queryAll({ recordType: "List", filterBy: [{ fieldName: "memberIDs", comparator: "LIST_CONTAINS", fieldValue: { value: me.id } }] }, { resultsLimit: 200 }).catch(() => []),
           // null when the read failed: a profile that could not be read is not
@@ -287,7 +289,7 @@ async function load() {
           getJSON("/member?owner=" + encodeURIComponent(me.id)).catch(() => null),
           queryAll({ recordType: "ListMembership", filterBy: [{ fieldName: "memberID", comparator: "EQUALS", fieldValue: { value: me.id } }] }, { resultsLimit: 200 }).catch(() => null),
         ]);
-        items = itemsR.map(itemFromRecord); lists = mineR.map(listFromRecord); sharedLists = sharedR.map(listFromRecord); member = m;
+        items = itemsR; lists = mineR.map(listFromRecord); sharedLists = sharedR.map(listFromRecord); member = m;
         // The promises made on her list (fetchMyPledges): a giver named an
         // amount, she picks the piece it becomes.
         me.pledges = (await queryAll({ recordType: "GiftPledge", filterBy: [{ fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: me.id } }] },
@@ -389,7 +391,7 @@ async function load() {
 /// Her last Wishlist, kept in this browser like the app keeps hers on the
 /// phone (WishlistStore's local copy): a refresh shows it at once, then the
 /// fresh one replaces it. One per member, dropped when she signs out.
-const SNAP = "wantd.snapshot.v1.";
+const SNAP = "wantd.snapshot.v2.";   // v2: the lists carry their occasion
 function keepSnapshot() {
   if (DEMO || !me.id || !me.profile || !me.profile.h) return;
   try { localStorage.setItem(SNAP + me.id, JSON.stringify({ at: Date.now(), profile: me.profile, items: me.items, lists: me.lists, extras: me.extras })); } catch (e) {}
@@ -404,7 +406,7 @@ function restoreSnapshot() {
   } catch (e) {}
 }
 function dropSnapshots() {
-  try { for (const k of Object.keys(localStorage)) if (k.startsWith(SNAP)) localStorage.removeItem(k); } catch (e) {}
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith("wantd.snapshot.")) localStorage.removeItem(k); } catch (e) {}
 }
 
 /// Her money belongs to her profile (SED-1002, Agathe 24/11: "une devise suit
@@ -603,7 +605,7 @@ function paint() {
     pl.appendChild(b);
   }
   // A name waiting (SED-603): called out until she has seen it.
-  for (const d of me.santa.filter((x) => santaSeen(x.group) < x.round)) {
+  for (const d of me.santa.filter((x) => !santaLeft(x.group) && santaSeen(x.group) < x.round)) {
     const b = el("button", "wpledge"); b.type = "button";
     b.append(W.santaWaiting, el("span", "act", W.santaSee));
     b.addEventListener("click", () => openSanta(d.group));
@@ -1463,6 +1465,23 @@ async function ensureMainList() {
   return main;
 }
 
+/// A list as it stands now, wherever it was last changed: this page may have
+/// been open since the morning, and a write says the whole list again. What
+/// this page wrote seconds ago is not asked of a base that may still lag.
+const listSaidAt = new Map();
+async function freshList(l) {
+  const held = me.lists.find((x) => x.id === l.id) || l;
+  if (Date.now() - (listSaidAt.get(l.id) || 0) < 20000) return held;
+  let now = null;
+  if (viaBridge()) now = (await Bridge().lists()).find((x) => String(x.id).toUpperCase() === String(l.id).toUpperCase()) || null;
+  else {
+    const res = await db().fetchRecords([{ recordName: held.recordName }]), r = res.records && res.records[0];
+    if (r && r.fields) now = listFromRecord(r);
+  }
+  if (!now) throw new Error(W.didNotGo + ". " + W.checkConn);
+  return Object.assign(held, now);
+}
+
 async function saveList(d, existing) {
   const id = existing ? existing.id : crypto.randomUUID().toUpperCase();
   const fields = {
@@ -1497,6 +1516,7 @@ async function saveList(d, existing) {
     // What was not said again stands as it was, whatever the answer carries.
     l = Object.assign(listFromRecord(res.records[0]), { memberIDs, memberSince, occasion, eventDate });
   }
+  listSaidAt.set(l.id, Date.now());
   const i = me.lists.findIndex((x) => x.id === l.id);
   if (i >= 0) me.lists[i] = Object.assign(me.lists[i], l); else me.lists.push(l);
   // A list that opened or closed re-stamps every want of hers it holds, as
@@ -1634,6 +1654,7 @@ async function dropInvite(l, member) {
   try { if (viaBridge()) await Bridge().uninviteFromList(l.id, member); else await db().deleteRecords([{ recordName: inviteName(l, member) }]); } catch (e) {}
 }
 async function addMember(l, member) {
+  l = await freshList(l);
   if (isShared(l) || member === me.id || l.memberIDs.includes(member)) return l;
   const saved = await saveList(Object.assign(asItStands(l), { memberIDs: l.memberIDs.concat([member]),
     memberSince: (l.memberSince || []).filter((e) => !String(e).startsWith(member + "|")).concat([member + "|" + Math.floor(Date.now() / 1000)]) }), l);
@@ -1641,6 +1662,7 @@ async function addMember(l, member) {
   return saved;
 }
 async function removeMember(l, member) {
+  l = await freshList(l);
   if (isShared(l) || !l.memberIDs.includes(member)) return l;
   const saved = await saveList(Object.assign(asItStands(l), { memberIDs: l.memberIDs.filter((x) => x !== member), memberSince: (l.memberSince || []).filter((e) => !String(e).startsWith(member + "|")) }), l);
   await dropInvite(l, member);
@@ -1655,7 +1677,9 @@ async function readMemberWords(l) {
   const [yes, left] = await Promise.all([read("accepted"), read("left")]);
   const words = new Map(); for (const y of yes) words.set(y.memberID, Math.max(words.get(y.memberID) || 0, y.at || 0));
   saidYes.set(l.id, words);
-  for (const out of left) if (l.memberIDs.includes(out.memberID) && (out.at || 0) >= sinceOf(l, out.memberID)) await removeMember(l, out.memberID);
+  const gone = (list) => left.filter((x) => list.memberIDs.includes(x.memberID) && (x.at || 0) >= sinceOf(list, x.memberID));
+  // Judged again on the list as it stands: she may have been invited back since.
+  if (gone(l).length) for (const out of gone(await freshList(l))) await removeMember(l, out.memberID);
 }
 /// She walks out of a list someone shared with her: nothing is deleted for
 /// the others, her own pieces come back to her main list.
@@ -1835,6 +1859,7 @@ function openListSheet(existing, onCreated) {
 
     // The occasion it is kept for: a line that opens the words.
     const occ = { occasion: existing ? existing.occasion || null : null, eventDate: existing ? existing.eventDate || null : null };
+    const first = { name: existing ? existing.name : "", vis, occasion: occ.occasion, eventDate: occ.eventDate };
     if (mine) {
       const sec = el("section", "wlsec");
       const open = () => sec.replaceChildren(occasionPicker(occ));
@@ -1888,9 +1913,13 @@ function openListSheet(existing, onCreated) {
       const n = name.value.trim(); if (!n) { name.focus(); return; }
       if (busy) return; busy = true; go.disabled = true;
       try {
-        const d = { name: n, isMain: !!(existing && existing.isMain), isPrivate: vis !== "everyone", friendsOnly: vis === "friends", occasion: occ.occasion, eventDate: occ.occasion ? occ.eventDate : null };
+        const d = { name: n, isMain: !!(existing && existing.isMain), isPrivate: vis !== "everyone", friendsOnly: vis === "friends" };
+        const now = existing ? await freshList(existing) : null;
+        // Only what she changed here: the rest stands as it is today.
+        if (now) { if (n === first.name) d.name = now.name; if (vis === first.vis) { d.isPrivate = now.isPrivate; d.friendsOnly = now.friendsOnly; } }
+        if (!now || occ.occasion !== first.occasion || occ.eventDate !== first.eventDate) { d.occasion = occ.occasion; d.eventDate = occ.occasion ? occ.eventDate : null; }
         if (picked.length) { const at = Math.floor(Date.now() / 1000); d.memberIDs = picked.map((p) => p.o); d.memberSince = picked.map((p) => p.o + "|" + at); }
-        const l = await saveList(d, live());
+        const l = await saveList(d, now);
         if (!existing) for (const p of picked) writeInvite(l, p.o).catch((e) => console.log("invitation note", e));
         if (!existing && onCreated) onCreated(l);
         if (!existing && !onCreated) { me.listID = l.id; me.shelf = false; paint(); }
@@ -2253,29 +2282,48 @@ async function inviteFriend() {
 // Secret Santa (SED-603, SED-870): its screens live in santa.js, read the
 // first time she opens them; the line that calls out a waiting name is here.
 // ---------------------------------------------------------------------------
-const santaSeen = (group) => Number(lsGet("wantd.santa.seen." + group)) || 0;
-const santaLeft = (group) => lsGet("wantd.santa.left." + group) === "1";
+const santaKey = (what, group) => "wantd.santa." + what + "." + me.id + "." + group;
+const santaSeen = (group) => Number(lsGet(santaKey("seen", group))) || 0;
+const santaLeft = (group) => lsGet(santaKey("left", group)) === "1";
+/// The circles she drew here, kept in this browser: a base that has not
+/// caught up, or a server that does not know the question yet, loses none.
+function santaKept(change) {
+  const key = "wantd.santa.kept." + me.id;
+  let all = []; try { all = JSON.parse(lsGet(key) || "[]"); } catch (e) {}
+  if (!Array.isArray(all)) all = [];
+  if (change) { all = change(all); lsSet(key, JSON.stringify(all.slice(0, 40))); }
+  return all;
+}
 async function santaPost(path, body) {
   const res = await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   return res.json();
 }
 async function santaDraws() {
-  const all = viaBridge() ? await Bridge().santa()
+  const who = me.id;
+  let all = viaBridge() ? await Bridge().santa().catch((e) => { if (e.status === 404) return null; throw e; })
     : (await queryAll({ recordType: "SantaDraw", filterBy: [{ fieldName: "participantIDs", comparator: "LIST_CONTAINS", fieldValue: { value: me.id } }] },
       { resultsLimit: 200, desiredKeys: ["listUUID", "groupName", "round", "budget", "currencyCode", "eventDate", "drawnBy", "participantIDs"] }))
       .map((r) => ({ group: v(r, "listUUID"), name: v(r, "groupName") || null, round: v(r, "round") || 1, budget: v(r, "budget") || null, currency: v(r, "currencyCode") || null, eventDate: v(r, "eventDate") || null, drawnBy: v(r, "drawnBy") || "", count: (v(r, "participantIDs") || []).length }));
+  if (me.id !== who) return [];
+  const kept = santaKept();
+  if (!all) all = kept;
+  else {
+    const said = new Set(all.map((d) => String(d.group).toUpperCase()));
+    all = all.concat(kept.filter((d) => !said.has(d.group) && Date.now() - (d.at || 0) < 120000));
+    if (kept.length) santaKept((old) => old.filter((d) => Date.now() - (d.at || 0) < 120000));
+  }
   const out = [];
   for (const d of all) {
     if (!d.group) continue; d.group = String(d.group).toUpperCase();
     if (santaLeft(d.group)) continue;
     // A name changed since she saw it (someone left, her chain was mended)
     // is called out again (SantaAPI.settle).
-    const seen = lsGet("wantd.santa.target." + d.group);
+    const seen = lsGet(santaKey("target", d.group));
     if (seen && santaSeen(d.group) >= d.round) {
       try {
         const now = await santaPost("/santa-mine", { listUUID: d.group, me: me.id });
-        if (now.left) { lsSet("wantd.santa.left." + d.group, "1"); continue; }
-        if (now.target && now.target !== seen) lsSet("wantd.santa.seen." + d.group, String(d.round - 1));
+        if (now.left) { lsSet(santaKey("left", d.group), "1"); continue; }
+        if (now.target && now.target !== seen) lsSet(santaKey("seen", d.group), String(d.round - 1));
       } catch (e) {}
     }
     out.push(d);
@@ -2289,7 +2337,7 @@ async function santaRefresh() {
 /// Her circles, or straight to one name.
 function openSanta(group) {
   if (DEMO) return;
-  const kit = { el, W, T, me, bar, quietLine, textInput, openSheet, closeSheet, alertBox, memberPicker, peopleOf, dayField, money, post: santaPost, draws: santaDraws, seen: santaSeen, set: lsSet, get: lsGet, del: lsDel,
+  const kit = { el, W, T, me, bar, quietLine, textInput, openSheet, closeSheet, alertBox, memberPicker, peopleOf, dayField, money, post: santaPost, draws: santaDraws, kept: santaKept, key: santaKey, set: lsSet, get: lsGet, del: lsDel,
     isEmail, FOUNDER, viewer: VIEWER || "EUR", lang: LANG, locale: LOCALE, repaint: paint, visit: (h) => go({ tab: "friends", u: h }) };
   const start = () => window.WantdSanta.open(kit, typeof group === "string" ? group : null);
   if (window.WantdSanta) { start(); return; }
@@ -2690,6 +2738,11 @@ function openProfileSheet(preview) {
 /// device; how many left.
 async function removeDuplicates() {
   const words = (x) => (x.note && x.note.trim() ? x.note : null);
+  // Read now: a copy this page still shows may be gone from another device,
+  // and the last one is never taken.
+  const today = (viaBridge() ? (await Bridge().mine()).items : await herItems()).filter((x) => x.n), known = new Map(me.items.map((x) => [x.id, x]));
+  me.items = today.map((x) => (known.has(x.id) ? Object.assign(known.get(x.id), x) : x));
+  const stands = async (id) => { if (viaBridge()) { const x = await Bridge().item(id); return !!x && x.id === id; } const res = await db().fetchRecords([{ recordName: id }], { desiredKeys: ["urlString"] }); return !!(res.records && res.records[0] && res.records[0].fields); };
   const groups = new Map();
   for (const x of me.items) if (x.u && x.o === me.id && !isHad(x)) { const k = urlKey(x.u); groups.set(k, (groups.get(k) || []).concat([x])); }
   let gone = 0;
@@ -2700,6 +2753,7 @@ async function removeDuplicates() {
     const note = words(kept) || byAge.map(words).find(Boolean) || null;
     const rest = byAge.filter((x) => x !== kept && (!words(x) || words(x) === note));
     if (!rest.length) continue;
+    if (!(await stands(kept.id).catch(() => false))) continue;
     const ids = [...new Set((kept.l || []).concat(...rest.map((x) => x.l || [])))], star = !!kept.mw || rest.some((x) => x.mw);
     // The one that stays first: a stop midway leaves two, never none.
     if (ids.length !== (kept.l || []).length || star !== !!kept.mw || (note && !words(kept))) {
@@ -2770,9 +2824,21 @@ async function deleteAccount() {
   // Agathe's answers to her go too (SED-833).
   const secret = lsGet(chatSecretKey(id));
   if (secret) { try { await fetch(CHAT_BASE + "/chat/forget", { method: "POST", headers: { Authorization: "Bearer " + secret } }); } catch (e) {} }
+  await forgetWaysIn(id);
   forgetHere(id);
   const b = $("ckSignOut").querySelector(".apple-auth-button, button, [role=button], div"); if (b) b.click();
   return true;
+}
+/// The ways into an iCloud member's account the server keeps (her proven
+/// address, Google, Apple's window) go with it, as on the iPhone. Her Apple
+/// session proves who asks (CloudKit JS keeps it in this cookie, as
+/// connect.html reads it). Never holds the deletion back.
+async function forgetWaysIn(id) {
+  try {
+    const cookie = document.cookie.split(";").map((c) => c.trim()).filter((c) => c.startsWith(window.WANTD_CK.container + "=")).pop();
+    if (!cookie) return;
+    await window.Account.forgetWays(cookie.slice(cookie.indexOf("=") + 1), id);
+  } catch (e) { console.log("ways in", e); }
 }
 function forgetHere() {
   dropSnapshots();
@@ -3667,7 +3733,7 @@ function signedIn(identity) {
   const was = me.id;
   me.id = identity && identity.userRecordName;
   me.via = me.id ? (identity.via === "bridge" ? "bridge" : "ck") : null;
-  me.loaded = false; me.items = []; me.lists = []; me.extras = {}; me.profile = null; me.pending = []; me.words = new Map(); me.asking = false; me.newcomer = false;
+  me.loaded = false; me.items = []; me.lists = []; me.extras = {}; me.profile = null; me.pending = []; me.words = new Map(); me.asking = false; me.newcomer = false; me.santa = []; me.pledges = []; followed = { me: "", people: null }; saidYes.clear(); listSaidAt.clear();
   me.fromSnapshot = false;
   if (me.id) restoreSnapshot();
   else if (was) { dropSnapshots(); forgetChatHere(); }   // she signed out: nothing of hers stays here
@@ -4001,7 +4067,7 @@ window.Wishes = {
   async readPiece(id) {
     if (viaBridge()) return Bridge().item(id).catch(() => null);
     if (!container()) return null;
-    const res = await db().fetchRecords([{ recordName: String(id).toUpperCase() }], { desiredKeys: ["name", "brand", "store", "priceText", "priceAmount", "priceCurrency", "priceWas", "urlString", "status", "addedAt", "sortIndex", "reservedBy", "listIDs", "personalNote", "alsoWantedBy", "imageCandidateURLs", "imageURLString", "ownerID", "rewantedFrom", "ownPhoto", "imageAsset", "netContent", "netContentFor", "mostWanted"] });
+    const res = await db().fetchRecords([{ recordName: String(id).toUpperCase() }], { desiredKeys: ITEM_FIELDS });
     const r = res.records && res.records[0];
     return r && r.fields ? itemFromRecord(r) : null;
   },

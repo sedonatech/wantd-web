@@ -6,10 +6,33 @@
 "use strict";
 
 let K = null, W = null, el = null;
-const key = (what, group) => "wantd.santa." + what + "." + group;
+const key = (what, group) => K.key(what, group);
 const day = (ms) => new Intl.DateTimeFormat(K.locale, { day: "numeric", month: "long" }).format(new Date(ms));
 const guestName = (target) => (String(target).startsWith("guest:") ? String(target).split(":").slice(2).join(":") : null);
 const failed = () => K.alertBox(W.didNotGo, W.checkConn, W.ok, async () => {}, { cancelLabel: W.cancel });
+
+/// A draw, sent once: an answer that never came is asked about before
+/// anything is drawn again, or every guest would be written to twice with
+/// another name. `from`: the round the circle left from. Null when nothing
+/// was drawn, as far as can be known.
+const unsure = new Set();
+async function drawn(body, from) {
+  const standing = async () => {
+    const r = await K.post("/santa-mine", { listUUID: body.group, me: K.me.id });
+    return r && r.target && (r.round || 1) > from ? { target: r.target, round: r.round || 1, count: r.count, unsent: [] } : null;
+  };
+  // The last try had no answer: never a second draw before knowing.
+  if (unsure.has(body.group)) { let was; try { was = await standing(); } catch (e) { return null; } if (was) { unsure.delete(body.group); return was; } }
+  unsure.add(body.group);
+  try { const out = await K.post("/santa-draw", body); if (out && out.target) { unsure.delete(body.group); return out; } } catch (e) {}
+  for (const pause of [900, 2500]) {
+    await new Promise((r) => setTimeout(r, pause));
+    try { const was = await standing(); if (was) { unsure.delete(body.group); return was; } } catch (e) {}
+  }
+  return null;
+}
+const keep = (d) => K.kept((all) => [Object.assign({}, d, { at: Date.now() })].concat(all.filter((x) => x.group !== d.group)));
+const drop = (group) => K.kept((all) => all.filter((x) => x.group !== group));
 
 // ---------------------------------------------------------------------------
 // Her circles.
@@ -52,20 +75,20 @@ function hub() {
       }
       const again = K.quietLine(W.santaAgain, () => K.alertBox(W.santaAgainAsk, W.santaAgainBody, W.santaAgain, async () => {
         again.textContent = W.santaDrawing; again.disabled = true;
-        const out = await K.post("/santa-draw", Object.assign({ group: d.group, by: K.me.id, lang: K.lang }, named(d))).catch(() => null);
+        const out = await drawn(Object.assign({ group: d.group, by: K.me.id, lang: K.lang }, named(d)), d.round);
         again.textContent = W.santaAgain; again.disabled = false;
-        if (!out || !out.target) throw new Error(W.didNotGo + ". " + W.checkConn);
-        d.round = out.round || d.round + 1; if (out.count) K.set(key("count", d.group), String(out.count));
-        setTimeout(() => told(out.unsent, () => reveal(d.group)), 0);
+        if (!out) throw new Error(W.didNotGo + ". " + W.checkConn);
+        d.round = out.round || d.round + 1; if (K.kept().some((x) => x.group === d.group)) keep(d); if (out.count) K.set(key("count", d.group), String(out.count));
+        setTimeout(() => told(out.unsent, () => { if (box.isConnected) reveal(d.group); }), 0);
       }), true);
-      const drop = K.quietLine(W.delete, () => K.alertBox(W.santaDeleteAsk, W.santaDeleteBody, W.delete, async () => {
+      const end = K.quietLine(W.delete, () => K.alertBox(W.santaDeleteAsk, W.santaDeleteBody, W.delete, async () => {
         const out = await K.post("/santa-delete", { group: d.group, by: K.me.id }).catch(() => null);
         if (!out || out.ok !== true) throw new Error(W.didNotGo + ". " + W.checkConn);
-        K.me.santa = K.me.santa.filter((x) => x.group !== d.group);
+        K.me.santa = K.me.santa.filter((x) => x.group !== d.group); drop(d.group);
         for (const what of ["seen", "count", "target"]) K.del(key(what, d.group));
         K.repaint(); draw();
       }), true);
-      box.append(again, drop);
+      box.append(again, end);
       return box;
     };
     // The circles she drew may hold guests: their links.
@@ -136,12 +159,13 @@ function setup() {
       const amount = typedAmount(budget.value), d = { group, name: name.value.trim() || null, round: 1, budget: amount > 0 ? amount : null, currency: amount > 0 ? K.viewer : null, eventDate, drawnBy: K.me.id, count: 1 + picked.length + guests.length };
       const body = Object.assign({ group, by: K.me.id, lang: K.lang, participants: [K.me.id].concat(picked.map((p) => p.o)) }, named(d));
       if (guests.length) body.guests = guests.map((g) => ({ name: g.name.trim(), email: g.email }));
-      const out = await K.post("/santa-draw", body).catch(() => null);
+      const out = await drawn(body, 0);
       busy = false; go.textContent = W.santaDraw; ready();
-      if (!out || !out.target) { note.textContent = W.didNotGo + ". " + W.checkConn; return; }
+      if (!out) { note.textContent = W.didNotGo + ". " + W.checkConn; return; }
       d.round = out.round || 1; d.count = out.count || d.count; K.set(key("count", group), String(d.count));
-      K.me.santa = [d].concat(K.me.santa.filter((x) => x.group !== group)); K.repaint();
-      told(out.unsent, () => reveal(group));
+      K.me.santa = [d].concat(K.me.santa.filter((x) => x.group !== group)); keep(d); K.repaint();
+      // She closed the sheet meanwhile: the name waits on her page.
+      told(out.unsent, () => { if (go.isConnected) reveal(group); });
     });
     const ready = () => { go.disabled = busy || picked.length + guests.length < 1 || guests.some((g) => !g.name.trim()); };
     foot.append(note, go); draw(); drawDay();
@@ -168,9 +192,11 @@ function reveal(group) {
       }
       if (!card.isConnected) return;
       if (!mine) { K.closeSheet(); failed(); return; }
-      const guest = guestName(mine.target), people = await K.peopleOf([guest ? null : mine.target, mine.drawnBy !== K.me.id ? mine.drawnBy : null].filter(Boolean)).catch(() => []);
+      const guest = guestName(mine.target), people = await K.peopleOf([guest ? null : mine.target, mine.drawnBy !== K.me.id ? mine.drawnBy : null].filter(Boolean)).catch(() => null);
       if (!card.isConnected) return;
-      const target = guest ? null : people.find((p) => p.o === mine.target), organizer = people.find((p) => p.o === mine.drawnBy);
+      // Who it is could not be read: the name is not seen, and stays called out.
+      if (!people && !guest) { K.closeSheet(); failed(); return; }
+      const target = guest ? null : people.find((p) => p.o === mine.target), organizer = (people || []).find((p) => p.o === mine.drawnBy);
       // Seen only once truly seen.
       const d = K.me.santa.find((x) => x.group === group);
       K.set(key("seen", group), String(mine.round || (d && d.round) || 1)); K.set(key("target", group), String(mine.target)); if (mine.count) K.set(key("count", group), String(mine.count));
@@ -199,7 +225,7 @@ function reveal(group) {
     })();
   });
 }
-function gone(group) { K.set(key("left", group), "1"); K.me.santa = K.me.santa.filter((x) => x.group !== group); K.repaint(); }
+function gone(group) { K.set(key("left", group), "1"); drop(group); K.me.santa = K.me.santa.filter((x) => x.group !== group); K.repaint(); }
 
 window.WantdSanta = { open(kit, group) { K = kit; W = kit.W; el = kit.el; if (group) reveal(group); else hub(); }, typedAmount, firstName };
 })();

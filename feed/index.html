@@ -1616,7 +1616,7 @@ function photoSources(it) {
   // signed asset address when the index or her own read carries it, then
   // the worker's copy; the shop's pictures only after, never instead.
   if (it.op) {
-    if (it.ia && /^https?:/.test(it.ia)) list.push(it.ia);
+    if (it.ia && /^(https?|blob):/.test(it.ia)) list.push(it.ia);
     list.push(WORKER + "/photo/" + it.id);
   }
   if (it.i) list.push(it.i);

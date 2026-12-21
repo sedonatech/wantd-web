@@ -204,7 +204,7 @@ const acts = {
     ok("the name", /This year, you spoil\s+Mila\./.test(text) && text.includes("Keep it around") && text.includes("Jonas started this Secret Santa."), text);
     ok("the line is gone once seen", (await t.page.locator("#wPledges .wpledge").count()) === 0);
     await t.page.waitForTimeout(3200); await t.click(".santacard .leave"); await t.click("#wAlert .aok"); await t.sheetGone();
-    ok("left", t.last((x) => x.path === "/santa-leave").body.me === ME && (await t.page.evaluate((g) => localStorage.getItem("wantd.santa.left." + g), GROUP)) === "1"); return t;
+    ok("left", t.last((x) => x.path === "/santa-leave").body.me === ME && (await t.page.evaluate((g) => Object.entries(localStorage).some(([k, v]) => k.startsWith("wantd.santa.left._") && k.endsWith(g) && v === "1"), GROUP))); return t;
   },
   async "Secret Santa: a new one"(mode) {
     const t = await open(mode); await t.click("#wMenu"); await t.click("#wSanta"); await t.click("#wSheetPanel .wfoot .wbar"); ok("alone, no draw", await t.page.locator("#wSheetPanel .wfoot .wbar").isDisabled());
@@ -220,6 +220,30 @@ const acts = {
     ok("its link", (await t.page.evaluate(() => navigator.clipboard.readText())) === "https://wantd.sedonatech.uk/@wtd-claire?list=" + HOME.toLowerCase());
     await t.click(".shother"); ok("the whole profile", (await note()) === "This link shares your profile and its public lists.");
     const [file] = await Promise.all([t.page.waitForEvent("download"), t.page.locator(".shfoot .wbar").first().click()]); await file.saveAs((process.env.ACTS_OUT || "/tmp") + `/story-${mode}.jpg`); ok("a story", file.suggestedFilename() === "Wantd.jpg"); return t;
+  },
+  async "a list changed elsewhere since this page opened"(mode) {
+    if (mode === "ck") {
+      const t = await open(mode); await t.page.waitForTimeout(200); await t.page.evaluate(() => { const l = [...window.__ck.values()].find((r) => r.fields.name && r.fields.name.value === "Ski trip"); l.recordChangeTag = "x"; }); return t;
+    }
+    // Lou was added and the list closed on her phone; Jonas has left.
+    let later = false; const now = { id: HOME, name: "Home", isMain: false, isPrivate: true, friendsOnly: false, memberIDs: [MILA, JONAS, LOU], memberSince: { [MILA]: NOW - 3 * D, [JONAS]: NOW - 2 * D, [LOU]: NOW - D }, creatorID: ME, createdAt: NOW - 200 * D, occasion: "baby", eventDate: null };
+    const t = await open(mode, { answer: (m, p) => (!later || m !== "GET" ? null : p.endsWith("/v1/me/lists") ? { lists: [now], sharedWithMe: [] } : p.endsWith("/memberships") && p.includes(HOME) ? { memberships: [{ memberID: JONAS, at: NOW }] } : null) });
+    await t.page.waitForTimeout(200); later = true; await t.tab("Home"); await t.click("#wTabs .wedit"); await t.page.waitForTimeout(400);
+    const b = t.last((x) => x.method === "PUT" && x.path === "/v1/lists/" + HOME).body;
+    ok("only Jonas goes", b.isPrivate === true && b.memberIDs.join() === [MILA, LOU].join() && b.occasion === "baby", b); return t;
+  },
+  async "duplicates: the other copy already gone elsewhere"(mode) {
+    if (mode !== "ck") return null;
+    const t = await open(mode); await t.page.evaluate((id) => window.__ck.delete(id), uuid(4)); await t.click("#wMenu"); await t.click("#wEditProfile"); await t.page.locator("#wSheetPanel .wprow", { hasText: "Clean up" }).click(); await t.page.waitForSelector("#wSheetPanel .wprow i");
+    ok("the last copy stays", !!(await t.rec(uuid(2))) && (await t.page.locator("#wSheetPanel .wprow i").innerText()) === "No duplicates found."); return t;
+  },
+  async "Secret Santa: an answer lost, a server that does not know her circles"(mode) {
+    if (mode === "ck") return null;
+    let draws = 0;
+    const t = await open(mode, { santa: false, answer: (m, p) => (p.endsWith("/santa-draw") ? (draws++, { status: 502, error: "cloud" }) : p.endsWith("/v1/me/santa") ? { status: 404, error: { code: "not_found" } } : p.endsWith("/santa-mine") && !draws ? { none: true } : null) });
+    await t.click("#wMenu"); await t.click("#wSanta"); await t.click("#wSheetPanel .wfoot .wbar"); await t.page.locator("#wSheetPanel .wpickrow").first().click(); await t.click("#wSheetPanel .wfoot .wbar"); await t.page.waitForSelector(".santacard.in");
+    ok("drawn once", draws === 1, draws); await t.page.goto(`http://127.0.0.1:${port}/feed/?bridge&tab=wishes&lang=en`); await t.page.waitForSelector("#wWall .card"); await t.click("#wMenu"); await t.click("#wSanta"); await t.page.waitForSelector(".santabox", { timeout: 4000 });
+    ok("kept after a reload", (await t.page.locator(".santabox").count()) === 1); return t;
   },
   async "a piece rewanted: the credit"(mode) {
     if (mode !== "ck") return null;

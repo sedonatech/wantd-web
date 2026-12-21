@@ -62,6 +62,15 @@ async function open(proof, via) {
   keep({ session: r.session, ownerID: r.ownerID, via });
   return r;
 }
+/// An iCloud member who leaves for good: her Apple proof opens the server's
+/// own page of her, and every way in it keeps is forgotten with it. Apart
+/// from the session of this browser, which stays Google's and the email's.
+async function forgetWays(apple, ownerID) {
+  const post = await fetch(BRIDGE + "/v1/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apple }) });
+  const r = await post.json();
+  if (!r.session || r.ownerID !== ownerID) return false;
+  return (await fetch(BRIDGE + "/v1/me", { method: "DELETE", headers: { Authorization: "Bearer " + r.session } })).ok;
+}
 async function signOut() {
   const had = current;
   keep(null);
@@ -163,6 +172,7 @@ const Bridge = {
     const [items, lists, meR] = await Promise.all([api("GET", "/v1/me/items"), api("GET", "/v1/me/lists"), api("GET", "/v1/me")]);
     return { items: (items.items || []).map(itemOf), lists: (lists.lists || []).map(listOf), shared: (lists.sharedWithMe || []).map(listOf), profile: profileOf(meR.profile) };
   },
+  lists: async () => ((await api("GET", "/v1/me/lists")).lists || []).map(listOf),
   /// Her word on the lists shared with her: LISTUUID -> { state, at }.
   async words() {
     const [a, l] = await Promise.all([api("GET", "/v1/me/memberships?state=accepted"), api("GET", "/v1/me/memberships?state=left")]);
@@ -235,7 +245,7 @@ const Bridge = {
 
 read();
 window.Account = {
-  identity, signOut, onChange: (fn) => listeners.push(fn),
+  identity, signOut, forgetWays, onChange: (fn) => listeners.push(fn),
   googleButton, requestCode, verifyCode, BridgeError,
   bridge: Bridge,
   // Her session, the worker's proof of who rates (SED-864).
