@@ -12,7 +12,9 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://api.apple-cloudkit.com" crossorigin>
+<link rel="preconnect" href="https://wantd-reserve.wantd-reserve.workers.dev" crossorigin>
 <style>
+  html:has(#app:not([hidden])) { overflow-y: scroll; }   /* the bar that comes with the pieces moves none of them */
   :root {
     --paper: rgb(247,247,245);
     --paper-deep: rgb(238,238,235);
@@ -582,7 +584,8 @@ function occasionLine(l) {
     case "wedding": return d ? "A wedding, " + day + "." : "A wedding is on the way.";
     case "home": return d ? "A new home, " + month + "." : "A new home is on the way.";
   }
-  return null;
+  // An occasion she named herself: her words, then the day if any.
+  return d ? l.occasion + ", " + day + "." : l.occasion + ".";
 }
 function renderOccasion() {
   const el = document.getElementById("occasion");
@@ -616,7 +619,12 @@ function visibleItems() {
   return ALL.filter(it => (it.listIDs || []).includes(CURRENT));
 }
 
+// The pieces are dealt in her order, each at its place for good: one whose
+// photo's shape is not known yet holds back those after it, a moment at most,
+// and what is on screen never moves.
+let dealing = 0;
 function renderGrid() {
+  const turn = ++dealing;
   const grid = document.getElementById("grid");
   grid.replaceChildren();
   const items = visibleItems();
@@ -630,16 +638,21 @@ function renderGrid() {
     grid.append(col);
     cols.push(col); heights.push(0);
   }
-  items.forEach((it, i) => {
+  const put = (it, i) => {
     const c = heights.indexOf(Math.min(...heights));
     heights[c] += (it.ratio || 1.2) + 0.32;
     const card = document.createElement("div");
     card.className = "card";
-    card.style.animationDelay = Math.min(i * 0.03, 0.45) + "s";
+    card.style.animationDelay = Math.min((i - from) * 0.03, 0.45) + "s";
     const ph = document.createElement("div"); ph.className = "ph";
     ph.style.aspectRatio = "1 / " + (it.ratio || 1.2);
     if (it.img) {
-      const img = new Image(); img.src = it.img; img.alt = it.name; img.loading = "lazy";
+      const img = new Image(); img.alt = it.name;
+      // The first ones are what she sees: before anything else.
+      if (i < 6) img.fetchPriority = "high"; else img.loading = "lazy";
+      img.src = it.img;
+      // A photo the shop no longer gives leaves its place empty, the same size.
+      img.onerror = () => { it.img = null; img.remove(); };
       ph.append(img);
     } else {
       const blank = document.createElement("div"); blank.className = "blank";
@@ -681,7 +694,18 @@ function renderGrid() {
     card.append(ph, cartel);
     card.addEventListener("click", () => openPiece(it));
     cols[c].append(card);
-  });
+  };
+  let next = 0, from = 0;
+  const deal = () => {
+    if (turn !== dealing) return;
+    from = next;
+    while (next < items.length && items[next].ratio) { put(items[next], next); next++; }
+    if (next >= items.length) return;
+    let ahead = 0;
+    for (let k = next; k < items.length && ahead < 8; k++) if (!items[k].ratio) { items[k].measured(); ahead++; }
+    items[next].measured().then(deal);
+  };
+  deal();
 }
 
 function openPiece(it) {
@@ -1349,35 +1373,41 @@ addEventListener("resize", () => {
   if (n !== lastCols) renderGrid();
 });
 
-// Real product images: measure natural ratios before laying the grid out.
-function preload(items) {
-  return Promise.all(items.map(it => new Promise(resolve => {
-    if (!it.img) { resolve({ ...it, ratio: 1.2 }); return; }
-    const img = new Image();
-    let settled = false;
-    const done = (ratio) => {
-      if (settled) return;
-      settled = true;
-      clearInterval(poll); clearTimeout(timer);
-      resolve({ ...it, ratio });
+// The shape of each photo, known before its card is laid out: the index kept
+// it for most pieces (`shapes`, a promise: it may come after the first cards),
+// the others are measured, under a second at most each, asked for as her list is
+// dealt and a few ahead: all at once, they took the line from the photos on
+// screen.
+function measure(items, shapes) {
+  const fair = (r) => Math.min(1.6, Math.max(0.72, r));
+  for (const it of items) {
+    if (!it.img) { it.ratio = 1.2; continue; }
+    let asked = false;
+    it.settled = new Promise(resolve => { it.settle = (ratio) => { if (!it.ratio) { it.ratio = ratio; resolve(); } }; });
+    it.measured = () => {
+      if (asked || it.ratio) return it.settled;
+      asked = true;
+      const img = new Image();
+      const end = (ratio) => { clearInterval(poll); clearTimeout(timer); it.settle(ratio); };
+      const look = () => { if (it.ratio) end(it.ratio); else if (img.naturalWidth > 0) end(fair(img.naturalHeight / img.naturalWidth)); };
+      const poll = setInterval(look, 60);
+      const timer = setTimeout(() => end(1.2), 800);
+      img.onload = look;
+      img.onerror = () => { if (!it.ratio) it.img = null; end(1.2); };
+      img.src = it.img;
+      return it.settled;
     };
-    const measure = () => {
-      if (img.naturalWidth > 0) {
-        const r = img.naturalHeight / Math.max(1, img.naturalWidth);
-        done(Math.min(1.6, Math.max(0.72, r)));
-      }
-    };
-    const poll = setInterval(measure, 60);
-    const timer = setTimeout(() => done(1.2), 4000);
-    img.onload = measure;
-    img.onerror = () => {
-      if (settled) return;
-      settled = true;
-      clearInterval(poll); clearTimeout(timer);
-      resolve({ ...it, img: null, ratio: 1.2 });
-    };
-    img.src = it.img;
-  })));
+  }
+  if (shapes) shapes.then(known => { if (known) for (const it of items) { const r = known.get(it.recordName); if (r > 0 && it.settle) it.settle(fair(r)); } });
+  return items;
+}
+/// What the index knows of her photos' shapes (height over width), by piece.
+async function photoShapes(owner) {
+  try {
+    const r = await fetch(RESERVE_API + "/member?owner=" + encodeURIComponent(owner));
+    const page = r.ok ? await r.json() : {};
+    return new Map((page.items || []).filter(x => x.ar > 0).map(x => [x.id, Number(x.ar)]));
+  } catch (e) { return null; }
 }
 
 // ---------------------------------------------------------------------------
@@ -1454,18 +1484,24 @@ function basePrice(f) {
   } catch (e) { return ""; }
 }
 
-async function ckQuery(query, continuationMarker) {
+async function ckQuery(query, continuationMarker, desiredKeys) {
   const url = "https://api.apple-cloudkit.com/database/1/" + CK.container +
               "/" + CK.env + "/public/records/query?ckAPIToken=" +
               encodeURIComponent(CK.token);
   const body = { query, resultsLimit: 200 };
   if (continuationMarker) body.continuationMarker = continuationMarker;
+  if (desiredKeys) body.desiredKeys = desiredKeys;
   const res = await fetch(url, { method: "POST", body: JSON.stringify(body) });
   if (!res.ok) throw new Error("CloudKit " + res.status);
   return res.json();
 }
 
+// What the page shows of a piece, and nothing else of it travels.
+const ITEM_KEYS = ["name", "priceAmount", "priceCurrency", "priceText", "netContent", "netContentFor", "store", "brand",
+  "imageURLString", "imageAsset", "urlString", "listIDs", "status", "mostWanted", "sortIndex", "personalNote"];
+
 async function loadWishlist(handle) {
+  const rates = loadRates();
   const profRes = await ckQuery({
     recordType: "Profile",
     filterBy: [{ fieldName: "handle", comparator: "EQUALS", fieldValue: { value: handle } }]
@@ -1485,6 +1521,26 @@ async function loadWishlist(handle) {
   try { ownerHere = (localStorage.getItem("wantd.me.handle") || "").toLowerCase() === profile.handle.toLowerCase(); } catch (e) {}
   OWNER_HERE = ownerHere;
 
+  // Everything that only needs to know who she is, asked at once: one question
+  // after the other, the page stayed white for ten seconds (21 Dec 2026).
+  const owner = pf.ownerID.value, good = (res) => (res.records || []).filter(r => !r.serverErrorCode);
+  const quiet = (p) => { p.catch(() => {}); return p; };   // read where it is awaited
+  const ownListsAsked = quiet(ckQuery({ recordType: "List",
+    filterBy: [{ fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: owner } }] }));
+  const joinedAsked = quiet(ckQuery({ recordType: "List",
+    filterBy: [{ fieldName: "memberIDs", comparator: "LIST_CONTAINS", fieldValue: { value: owner } }] }));
+  const shapesAsked = photoShapes(owner);
+  const ownItemsAsked = quiet((async () => {
+    let all = [], marker = null;
+    do {
+      const page = await ckQuery({ recordType: "Item",
+        filterBy: [{ fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: owner } }] }, marker, ITEM_KEYS);
+      all = all.concat(good(page));
+      marker = page.continuationMarker || null;
+    } while (marker);
+    return all;
+  })());
+
   // Which of her lists are private. A private list is where people put the
   // things they are a little ashamed of wanting, and nobody is ever meant to
   // see it: not a friend, not a stranger with the link (Agathe, 2026-08-28).
@@ -1499,11 +1555,7 @@ async function loadWishlist(handle) {
   // Public lists become the page's tabs, exactly the app's own row.
   const publicLists = [];
   try {
-    const listRes = await ckQuery({
-      recordType: "List",
-      filterBy: [{ fieldName: "ownerID", comparator: "EQUALS",
-                   fieldValue: { value: pf.ownerID.value } }]
-    });
+    const listRes = await ownListsAsked;
     for (const r of (listRes.records || []).filter(r => !r.serverErrorCode)) {
       const uuid = r.fields.listUUID?.value;
       if (!uuid) continue;
@@ -1526,11 +1578,7 @@ async function loadWishlist(handle) {
   try {
     // Lists she was invited into, created by someone else. Additive only:
     // if this fails the board is merely incomplete, never leaky.
-    const joined = await ckQuery({
-      recordType: "List",
-      filterBy: [{ fieldName: "memberIDs", comparator: "LIST_CONTAINS",
-                   fieldValue: { value: pf.ownerID.value } }]
-    });
+    const joined = await joinedAsked;
     for (const r of (joined.records || []).filter(r => !r.serverErrorCode)) {
       const uuid = r.fields.listUUID?.value;
       if (uuid && (r.fields.isPrivate?.value ?? 0) !== 1) {
@@ -1544,6 +1592,12 @@ async function loadWishlist(handle) {
   } catch (e) { /* incomplete, not leaky */ }
   publicLists.sort((a, b) => (b.main - a.main) || a.name.localeCompare(b.name));
 
+  // The co-members' pieces on her shared public lists.
+  const othersAsked = Promise.all([...sharedPublicLists].map(uuid => ckQuery({
+    recordType: "Item",
+    filterBy: [{ fieldName: "listIDs", comparator: "LIST_CONTAINS", fieldValue: { value: uuid } }]
+  }, null, ITEM_KEYS).then(good, () => [] /* incomplete, not leaky */)));
+
   // Who keeps each shared list, so every shared card can say so: a gift on a
   // co-owned list pleases two people, and the giver deserves to know it
   // before buying (same rule as in the app, 2026-08-28).
@@ -1551,58 +1605,33 @@ async function loadWishlist(handle) {
   try {
     const memberIDsByList = new Map();
     const allMemberIDs = new Set();
-    for (const q of [
-      { fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: pf.ownerID.value } },
-      { fieldName: "memberIDs", comparator: "LIST_CONTAINS", fieldValue: { value: pf.ownerID.value } }
-    ]) {
-      const res = await ckQuery({ recordType: "List", filterBy: [q] });
-      for (const r of (res.records || []).filter(r => !r.serverErrorCode)) {
-        const uuid = r.fields.listUUID?.value;
-        if (!uuid || !sharedPublicLists.has(uuid)) continue;
-        const ids = new Set(r.fields.memberIDs?.value || []);
-        if (r.fields.ownerID?.value) ids.add(r.fields.ownerID.value);
-        ids.delete(pf.ownerID.value);
-        memberIDsByList.set(uuid, [...ids]);
-        for (const id of ids) allMemberIDs.add(id);
-      }
+    for (const r of [...good(await ownListsAsked), ...good(await joinedAsked)]) {
+      const uuid = r.fields.listUUID?.value;
+      if (!uuid || !sharedPublicLists.has(uuid)) continue;
+      const ids = new Set(r.fields.memberIDs?.value || []);
+      if (r.fields.ownerID?.value) ids.add(r.fields.ownerID.value);
+      ids.delete(owner);
+      memberIDsByList.set(uuid, [...ids]);
+      for (const id of ids) allMemberIDs.add(id);
     }
     const names = new Map();
-    for (const id of allMemberIDs) {
+    await Promise.all([...allMemberIDs].map(async (id) => {
       const res = await ckQuery({
         recordType: "Profile",
         filterBy: [{ fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: id } }]
-      });
-      const p = (res.records || []).filter(r => !r.serverErrorCode)[0];
+      }, null, ["displayName", "handle"]);
+      const p = good(res)[0];
       if (p) names.set(id, p.fields.displayName?.value || p.fields.handle?.value || "");
-    }
+    }));
     for (const [uuid, ids] of memberIDsByList) {
       const label = ids.map(id => names.get(id)).filter(Boolean).join(", ");
       sharedWith.set(uuid, label || "someone");
     }
   } catch (e) { /* names are a courtesy, never a blocker */ }
 
-  let records = [], marker = null;
-  do {
-    const page = await ckQuery({
-      recordType: "Item",
-      filterBy: [{ fieldName: "ownerID", comparator: "EQUALS",
-                   fieldValue: { value: pf.ownerID.value } }]
-    }, marker);
-    records = records.concat((page.records || []).filter(r => !r.serverErrorCode));
-    marker = page.continuationMarker || null;
-  } while (marker);
-
-  // The co-members' pieces on her shared public lists.
-  for (const uuid of sharedPublicLists) {
-    try {
-      const extra = await ckQuery({
-        recordType: "Item",
-        filterBy: [{ fieldName: "listIDs", comparator: "LIST_CONTAINS",
-                     fieldValue: { value: uuid } }]
-      });
-      records = records.concat((extra.records || []).filter(r => !r.serverErrorCode));
-    } catch (e) { /* incomplete, not leaky */ }
-  }
+  let records = (await ownItemsAsked).concat(...await othersAsked);
+  // The prices are written in euros: the rates come first.
+  await rates;
   // One card per record: her own pieces came back in both queries.
   records = [...new Map(records.map(r => [r.recordName, r])).values()];
 
@@ -1663,7 +1692,7 @@ async function loadWishlist(handle) {
 
   // Tabs only for lists that actually show something.
   const lists = publicLists.filter(l => items.some(it => (it.listIDs || []).includes(l.uuid)));
-  return { profile, items, lists, privateLists, friendsLists, publicLists };
+  return { profile, items, lists, privateLists, friendsLists, publicLists, shapes: shapesAsked };
 }
 
 // A private list's link, or one whose list is gone (SED-984, Agathe
@@ -1703,15 +1732,15 @@ if (SANTA_G && /^[0-9a-fA-F-]{36}$/.test(SANTA_G)
   // The landing lives at the root now.
   location.replace("/");
 } else if (!HANDLE) {
-  preload(SAMPLE.items).then(items => startPage(SAMPLE.profile, items, []));
+  startPage(SAMPLE.profile, measure(SAMPLE.items), []);
 } else if (CK.token.startsWith("__")) {
   showEmpty();
 } else {
   const wanted = (new URLSearchParams(location.search).get("list") || "").toUpperCase();
   // Back from the Friends tab, which did not open it: closed, no second trip.
   const fromFriends = new URLSearchParams(location.search).get("from") === "friends";
-  loadRates().then(() => loadWishlist(HANDLE))
-    .then(({ profile, items, lists, privateLists, friendsLists, publicLists }) => {
+  loadWishlist(HANDLE)
+    .then(({ profile, items, lists, privateLists, friendsLists, publicLists, shapes }) => {
       if (wanted) {
         if (friendsLists.has(wanted) && !fromFriends && signedInHere()) {
           location.replace("/feed/?tab=friends&u=" + encodeURIComponent(String(HANDLE).toLowerCase()) +
@@ -1725,7 +1754,7 @@ if (SANTA_G && /^[0-9a-fA-F-]{36}$/.test(SANTA_G)
         items = items.filter(it => (it.listIDs || []).includes(wanted));
         lists = [one];
       }
-      return preload(items).then(loaded => startPage(profile, loaded, lists));
+      startPage(profile, measure(items, shapes), lists);
     })
     .catch(showEmpty);
 }
