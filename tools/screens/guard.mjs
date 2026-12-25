@@ -26,7 +26,7 @@ const FIXED_OK = {
   ".bar": "the tab bar at the foot of a phone, part of the page",
 };
 // What may stand above the page (z-index 5 and up) without being a layer or a pop.
-const RAISED_OK = { ".bar": "the sticky header of the page", ".backrail": "the way back that stays in its corner, part of the page, under the bar (SED-1136)" };
+const RAISED_OK = { ".bar": "the sticky header of the page" };
 // The cards built in script rather than in the markup: their widths obey the tokens too.
 const SCRIPT_CARDS = ["epage"];
 const WIDTH_OK = /^(auto|none|100%|0|max-content|min-content|fit-content|var\(--layer-[\w-]+\)|var\(--pop-[\w-]+\))$/;

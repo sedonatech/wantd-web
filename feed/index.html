@@ -264,19 +264,8 @@
 
   /* A shop's page: the chevron, the name, the count, the link. */
   .store-head { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 8px; position: relative; }
-  /* The way back (SED-1136, as in the apps): it left with the page, so far
-     down a shop there was no way out without climbing back up. It stays under
-     the bar: bare at the top of the page, on a quiet disc once photos pass
-     under it. No height of its own: the page stands as it did. */
-  .backrail { position: sticky; top: 60px; height: 0; z-index: 15; pointer-events: none; }
-  .backmark { position: absolute; top: 4px; inset-inline-start: -7px; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); pointer-events: auto; }
-  .backmark::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 0.5px rgba(102,102,105,0.12), 0 2px 8px rgba(0,0,0,0.05); opacity: 0; transition: opacity 0.25s ease-out; }
-  .moved .backmark::before { opacity: 0.92; }
-  .backmark svg { position: relative; width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
-  [dir="rtl"] .backmark svg { transform: scaleX(-1); }
-  @media (max-width: 767px) { .backrail { top: calc(8px + env(safe-area-inset-top)); } }
-  #fVisit .backmark { top: 10px; }
-  #activity .backmark, #follows .backmark { top: 0; inset-inline-start: -13px; }
+  .store-head .back { position: absolute; left: 0; top: 8px; width: 30px; height: 36px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); }
+  .store-head .back svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
   .store-head h1 { font-family: var(--serif); font-size: 26px; font-weight: 300; font-style: italic; color: var(--ink); margin-top: 20px; text-align: center; padding: 0 36px; }
   .store-head .count { font-size: 12px; font-weight: 300; color: var(--ink-soft); }
   .store-head .open { font-size: 13px; font-weight: 400; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; margin-top: 4px; }
@@ -1105,6 +1094,7 @@
   .flicon svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
   .flicon .cross, .flicon[aria-expanded="true"] .loupe { display: none; }
   .flicon[aria-expanded="true"] .cross { display: block; }
+  [dir="rtl"] #flBack svg { transform: scaleX(-1); }
   .flwords { display: flex; gap: 22px; margin-top: 2px; }
   .flwords button { display: inline-flex; align-items: baseline; gap: 6px; min-height: 44px; min-width: 0; color: var(--ink-soft); transition: color 0.22s ease-out; }
   .flwords button[aria-selected="true"] { color: var(--ink); }
@@ -1128,7 +1118,8 @@
   .flempty .t { font-size: 20px; font-weight: 300; letter-spacing: -0.3px; color: var(--ink); }
   .flempty .b { font-size: 15px; font-weight: 300; color: var(--ink-soft); line-height: 1.45; }
   .vhead { display: flex; align-items: center; gap: 12px; padding-top: 12px; }
-  .vhead .backroom { width: 30px; height: 36px; flex: none; }
+  .vhead .back { width: 30px; height: 36px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); flex: none; }
+  .vhead .back svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
   .vhead .wwho { flex: 1; }
   .vhead .wline { margin-left: auto; flex: none; }
   .vpledge { display: block; margin-top: 10px; font-size: 12px; font-weight: 300; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px; text-align: left; }
@@ -1199,8 +1190,8 @@
 
   <!-- A shop's page -->
   <section id="store" hidden>
-    <div class="backrail"><button type="button" class="backmark" id="storeBack" aria-label="Back"><svg viewBox="0 0 16 16"><path d="M10 2.5 L4.5 8 L10 13.5"/></svg></button></div>
     <div class="store-head">
+      <button type="button" class="back" id="storeBack" aria-label="Back"><svg viewBox="0 0 16 16"><path d="M10 2.5 L4.5 8 L10 13.5"/></svg></button>
       <div class="logo" id="storeLogo" hidden></div>
       <h1 id="storeName"></h1>
       <span class="count" id="storeCount"></span>
@@ -1252,8 +1243,7 @@
 
   <!-- What happened around her (SED-1099) -->
   <section id="activity" hidden>
-    <div class="backrail"><button type="button" class="backmark" id="acBack"><svg viewBox="0 0 16 16"><path d="M10 2.5 L4.5 8 L10 13.5"/></svg></button></div>
-    <div class="flbar"><span class="flicon"></span></div>
+    <div class="flbar"><button type="button" class="flicon" id="acBack"><svg viewBox="0 0 16 16"><path d="M10 2.5 L4.5 8 L10 13.5"/></svg></button></div>
     <h2 id="acTitle"></h2>
     <div id="acList"></div>
     <div id="acState" class="state" hidden></div>
@@ -1262,9 +1252,8 @@
 
   <!-- Who follows her, who she follows (SED-1098) -->
   <section id="follows" hidden>
-    <div class="backrail"><button type="button" class="backmark" id="flBack"><svg viewBox="0 0 16 16"><path d="M10 2.5 L4.5 8 L10 13.5"/></svg></button></div>
     <div class="flbar">
-      <span class="flicon"></span>
+      <button type="button" class="flicon" id="flBack"><svg viewBox="0 0 16 16"><path d="M10 2.5 L4.5 8 L10 13.5"/></svg></button>
       <button type="button" class="flicon" id="flSearch" aria-expanded="false" hidden><svg class="loupe" viewBox="0 0 16 16"><circle cx="6.8" cy="6.8" r="5.2"/><path d="M10.6 10.6 L15 15"/></svg><svg class="cross" viewBox="0 0 16 16"><path d="M3 3 L13 13 M13 3 L3 13"/></svg></button>
     </div>
     <div class="flwords" role="tablist">
@@ -1295,11 +1284,10 @@
         <div id="fState" class="state tall" hidden></div>
       </div>
       <div id="fVisit" hidden>
-        <div class="backrail"><button type="button" class="backmark" id="vBack" aria-label="Back"><svg viewBox="0 0 16 16"><path d="M10 2.5 L4.5 8 L10 13.5"/></svg></button></div>
         <div class="vnot" id="vNotFound" hidden><div class="ftitle" id="vNotFoundTitle"></div><p class="fbody" id="vNotFoundBody"></p></div>
         <div id="vPage">
           <div class="vhead">
-            <span class="backroom"></span>
+            <button type="button" class="back" id="vBack" aria-label="Back"><svg viewBox="0 0 16 16"><path d="M10 2.5 L4.5 8 L10 13.5"/></svg></button>
             <div id="vAvatar"></div>
             <div class="wwho">
               <div class="line1"><span class="name" id="vName"></span><span class="founder" id="vFounder" hidden></span></div>
@@ -3365,10 +3353,6 @@ function glide(L1, R1) {
   Promise.all(mine.map((a) => a.finished)).then(() => { if (glass.anims !== mine) return; for (const a of mine) a.cancel(); glass.anims = []; placeGlass(L1, R1); }, () => {});
 }
 window.addEventListener("resize", () => seatGlass(false));
-// The page has left its top: its way back stands on the disc (SED-1136).
-const markMoved = () => document.documentElement.classList.toggle("moved", window.scrollY > 12);
-window.addEventListener("scroll", markMoved, { passive: true });
-markMoved();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => seatGlass(false));
 function go(dest) {
   // A sheet just closed gives its step back first; the new one follows it.
