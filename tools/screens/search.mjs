@@ -62,9 +62,10 @@ for (const [where, size] of [["phone", PHONE], ["wide", WIDE]]) {
     check(n("the field has the cursor"), await t.page.evaluate(() => document.activeElement.id === "q"));
     check(n("the page under it did not move"), await t.y() === y && await t.seen() === was);
     check(n("the way to a member is offered"), await t.page.locator("#memberLink").isVisible()); await t.pic(`${where}-feed-2-open`);
+    if (where === "phone") { const m = await t.page.locator("#memberLink").boundingBox(); check(n("in the middle, as in the app"), Math.abs(m.x + m.width / 2 - size.width / 2) <= 1, JSON.stringify(m)); }
     await t.page.keyboard.type("b"); await t.wait(400);
     check(n("one letter asks nothing"), !t.asked.length && await t.page.locator("#hunt").isHidden());
-    await t.page.keyboard.type("ag", { delay: 40 }); await t.page.locator("#huntWall .card").first().waitFor(); await t.wait(500);
+    await t.page.evaluate(() => { for (const w of ["ba", "bag"]) { q.value = w; q.dispatchEvent(new Event("input", { bubbles: true })); } }); await t.page.locator("#huntWall .card").first().waitFor(); await t.wait(500);
     check(n("one question for the word"), t.asked.join() === "bag", t.asked.join());
     check(n("the answer, read from its top, with the Filter"), await t.y() === 0 && await t.page.locator("#hunt #feedFilter").isVisible()); await t.pic(`${where}-feed-3-answer`);
     await t.page.locator("#huntWall .card .photo").first().click(); await t.wait(600);

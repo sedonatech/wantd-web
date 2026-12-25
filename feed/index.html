@@ -543,7 +543,7 @@
     .dock #clearQ svg { width: 7px; height: 7px; stroke-width: 1.4; }
     .dock .round { inset-inline-start: calc(var(--side) + var(--wide) + var(--gap)); background: var(--surface); box-shadow: 0 0 0 0.5px var(--edge), var(--shadow-pill); }
     .dock.open .round { color: var(--ink); pointer-events: auto; }
-    #memberLink, .dock.long #memberLink { inset-inline-end: auto; top: auto; bottom: calc(100% + 10px); inset-inline-start: 0; max-width: 100%; white-space: normal; text-align: start; line-height: 1.35; border-radius: 19px; transform: translateY(12px); }
+    #memberLink, .dock.long #memberLink { inset-inline: 0; margin-inline: auto; width: fit-content; top: auto; bottom: calc(100% + 10px); max-width: 100%; white-space: normal; text-align: center; line-height: 1.35; border-radius: 19px; transform: translateY(12px); }
     main { padding: calc(8px + env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom)); }
     #piece .cartel {
       top: 60px; bottom: 0; left: 0; transform: translate(0, 40px);
