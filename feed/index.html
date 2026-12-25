@@ -42,7 +42,7 @@
   var asked = /[?&]lang=([A-Za-z-]+)/.exec(location.search);
   if (asked && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && (asked[1] === "en" || known.indexOf(asked[1]) >= 0)) pick = asked[1];
   window.WANTD_LANG = pick;
-  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=25"><\/script>');
+  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=26"><\/script>');
 })();
 </script>
 <script src="/feed/ck.js?v=1"></script>
@@ -59,6 +59,8 @@
     --olive: #9D9DA1;
     --clay: #8B8B8F;
     --cobalt: #0228B2;
+    --edge: rgba(102,102,105,0.10);   /* the rim of what floats at the foot */
+    --caret: #0228B2;        /* the cursor: ink at night, where cobalt cannot be seen */
     --tile: #FFFFFF;
     --shadow-card: 0 6px 16px rgba(0,0,0,0.06);
     --shadow-tile: 0 2px 5px rgba(0,0,0,0.05);
@@ -100,6 +102,8 @@
       --ivory-deep: #0E0E10;
       --mist: #0B0B0D;
       --ink: #F6F6F7;
+      --caret: #F6F6F7;
+      --edge: rgba(255,255,255,0.16);
       --ink-soft: #9D9DA1;
       --olive: #4D4D52;
       --clay: #5C5C61;
@@ -194,6 +198,54 @@
   .pill button[aria-current="page"] span { font-weight: 600; opacity: 1; }
   .pill button[aria-disabled="true"] { cursor: default; }
 
+  /* The loupe beside the tabs, always in reach (SED-1137, Agathe, 25 Dec
+     2026), the iPhone's one movement (SearchDesk.swift, Unroll): on a phone
+     the capsule of the tabs unrolls into the field and the loupe turns into
+     the cross; on a wide screen the round itself unrolls, its loupe still.
+     One number drives it all, --o, 0 closed and 1 open (dockMove). */
+  .dock { --o: 0; --h: 44px; --gap: 8px; --room: 290px; position: relative; display: flex; align-items: center; }
+  .dock .skin, .dock .round { position: absolute; top: 50%; margin-top: calc(var(--h) / -2); height: var(--h); border-radius: 999px; }
+  .dock .skin {
+    background: var(--surface); box-shadow: 0 0 0 0.5px var(--edge), var(--shadow-pill);
+    inset-inline-start: calc(100% + var(--gap)); width: calc(var(--h) + (var(--room) - var(--h)) * var(--o));
+    overflow: hidden;
+  }
+  .dock .finder { position: absolute; top: 0; bottom: 0; inset-inline-start: 0; width: var(--room); display: flex; align-items: center; padding-inline-start: var(--h); opacity: 0; transition: opacity 0.12s ease-out; }
+  .dock.open .finder { opacity: 1; transition: opacity 0.24s ease-out 0.1s; }
+  .dock .finder svg.lead { display: none; }
+  .dock input {
+    flex: 1; min-width: 0; height: 100%; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 400; color: var(--ink);
+    caret-color: var(--caret); -webkit-appearance: none; appearance: none; text-overflow: ellipsis;
+  }
+  .dock input::placeholder { color: var(--ink-soft); opacity: 1; }
+  .dock input:focus { outline: none; }
+  .dock input::-webkit-search-cancel-button, .dock input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+  .dock .mark { flex: none; width: 44px; height: 100%; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-soft); }
+  .dock .mark svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 1.1; stroke-linecap: round; }
+  .dock #clearQ { display: none; }
+  .dock .round { inset-inline-start: calc(100% + var(--gap)); width: var(--h); display: inline-flex; align-items: center; justify-content: center; color: var(--ink); transition: color 0.2s ease-out; }
+  .dock .round svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; transition: transform 0.22s ease-out, opacity 0.22s ease-out; }
+  .dock .round:active svg { transform: scale(0.93); opacity: 0.75; transition-duration: 0.08s; }
+  .dock.open .round { color: var(--ink-soft); pointer-events: none; }
+  /* "Looking for a member?": under the field on a wide screen, above it on a phone. */
+  #memberLink {
+    position: absolute; top: calc(50% + var(--h) / 2 + 10px); inset-inline-start: calc(100% + var(--gap)); white-space: nowrap;
+    font-size: 12.5px; color: var(--ink); padding: 9px 15px; border-radius: 999px; background: var(--surface);
+    box-shadow: 0 0 0 0.5px var(--edge), var(--shadow-pill);
+    opacity: 0; visibility: hidden; transform: translateY(-8px); transition: opacity 0.12s ease-out, visibility 0s 0.12s, transform 0s 0.12s;
+  }
+  /* Longer than the field: it keeps to the field's far edge, on the page. */
+  .dock.long #memberLink { inset-inline-start: auto; inset-inline-end: calc(-1 * (var(--gap) + var(--room))); }
+  #memberLink::after { content: ""; position: absolute; inset: -6px; }
+  .dock.offer #memberLink { opacity: 1; visibility: visible; transform: none; transition: opacity 0.3s ease-out 0.14s, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.14s; }
+  /* Nothing typed yet: the page steps back behind the field, and a touch on
+     it, or a scroll, closes. */
+  main { transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+  body.asking main { opacity: 0.34; pointer-events: none; }
+  #hunt #storesLabel { display: none; }
+  #hunt .hcount { font-size: 13px; font-weight: 300; color: var(--ink-soft); padding: 14px 6px 14px; font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) { main, .dock .finder, .dock.open .finder, #memberLink, .dock.offer #memberLink { transition: none; } }
+
   /* ---------------------------------------------------------------- */
   /* The page: 16 of padding, like the app's section.                  */
   /* ---------------------------------------------------------------- */
@@ -217,25 +269,6 @@
   .ffilter { margin-inline-start: auto; min-height: 44px; padding: 0 8px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 300; color: var(--ink); white-space: nowrap; }
   .ffilter .dot { margin: 0 4px; opacity: 0.35; }
   .ffilter .on { color: var(--ink-soft); }
-
-  /* Search: one quiet capsule. */
-  .search { margin: 10px 0 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-  .search .field {
-    width: 100%; display: flex; align-items: center; gap: 8px;
-    padding: 11px 16px; border-radius: 999px;
-    background: var(--surface);
-    box-shadow: 0 0 0 0.5px rgba(102,102,105,0.12), var(--shadow-tile);
-  }
-  .search .field svg { width: 13px; height: 13px; stroke: var(--ink-soft); fill: none; stroke-width: 1.2; stroke-linecap: round; flex: none; }
-  .search input {
-    flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 300; color: var(--ink);
-    caret-color: var(--cobalt);
-  }
-  .search input::placeholder { color: var(--ink-soft); opacity: 0.6; }
-  .search input:focus { outline: none; }
-  .search input::-webkit-search-cancel-button, .search input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
-  .search .clear { width: 20px; height: 20px; border-radius: 50%; background: var(--ink-soft); opacity: 0.5; color: var(--surface); display: inline-flex; align-items: center; justify-content: center; }
-  .search .clear svg { width: 8px; height: 8px; stroke: currentColor; stroke-width: 1.8; fill: none; }
 
   /* The row of shops: white tiles, 144 by 84, sliding 40 a second. */
   /* Slid by the page itself, as the app's row: it never stops under the
@@ -489,8 +522,28 @@
   @media (max-width: 767px) {
     .bar { position: fixed; top: auto; bottom: 0; left: 0; right: 0; height: auto; padding: 0 0 calc(24px + env(safe-area-inset-bottom)); background: none; grid-template-columns: 1fr; justify-items: center; pointer-events: none; }
     .bar .word, .bar .spacer { display: none; }
-    .pill { pointer-events: auto; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); background: color-mix(in srgb, var(--surface) 80%, transparent); }
-    .pill button span { padding: 10px 20px; font-size: 16px; }
+    /* The page melts away before it reaches the bar: no half word of a card
+       shows around it. */
+    .bar::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; top: -22px; pointer-events: none; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--ivory) 18%, transparent) 25%, color-mix(in srgb, var(--ivory) 62%, transparent) 50%, color-mix(in srgb, var(--ivory) 92%, transparent) 80%, color-mix(in srgb, var(--ivory) 96%, transparent)); }
+    .bar.typing { padding-bottom: 8px; }
+    .dock { --h: 48px; width: calc(100vw - 24px); height: var(--h); justify-content: center; padding-inline-end: calc(var(--h) + var(--gap)); pointer-events: none; }
+    .dock > * { pointer-events: auto; }
+    .pill { background: none; box-shadow: none; transition: opacity 0.24s ease-out 0.12s, filter 0.24s ease-out 0.12s; }
+    .dock.open .pill { opacity: 0; filter: blur(5px); pointer-events: none; transition: opacity 0.14s ease-out, filter 0.14s ease-out; }
+    .pill button span { padding: 10px var(--pad, 20px); font-size: var(--word, 16px); }
+    .dock { --full: calc(100% - var(--h) - var(--gap)); --wide: calc(var(--pw, 280px) + (var(--full) - var(--pw, 280px)) * var(--o)); --side: calc((var(--full) - var(--wide)) / 2); }
+    .dock .skin { inset-inline-start: var(--side); width: var(--wide); pointer-events: none; }
+    .dock.open .skin { pointer-events: auto; }
+    .dock .finder { width: 100%; padding-inline-start: 16px; gap: 9px; }
+    .dock .finder svg.lead { display: block; flex: none; width: 14px; height: 14px; stroke: var(--ink-soft); fill: none; stroke-width: 1.7; stroke-linecap: round; }
+    .dock input { font-size: 16px; }
+    .dock #closeQ { display: none; }
+    .dock #clearQ { display: inline-flex; }
+    .dock #clearQ i { width: 16px; height: 16px; border-radius: 50%; background: var(--ink-soft); opacity: 0.6; color: var(--surface); display: inline-flex; align-items: center; justify-content: center; }
+    .dock #clearQ svg { width: 7px; height: 7px; stroke-width: 1.4; }
+    .dock .round { inset-inline-start: calc(var(--side) + var(--wide) + var(--gap)); background: var(--surface); box-shadow: 0 0 0 0.5px var(--edge), var(--shadow-pill); }
+    .dock.open .round { color: var(--ink); pointer-events: auto; }
+    #memberLink, .dock.long #memberLink { inset-inline-end: auto; top: auto; bottom: calc(100% + 10px); inset-inline-start: 0; max-width: 100%; white-space: normal; text-align: start; line-height: 1.35; border-radius: 19px; transform: translateY(12px); }
     main { padding: calc(8px + env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom)); }
     #piece .cartel {
       top: 60px; bottom: 0; left: 0; transform: translate(0, 40px);
@@ -1187,7 +1240,6 @@
   .fcur { font-size: 16px; font-weight: 300; color: var(--ink); padding: 4px 0; }
   .card .badge { position: absolute; top: 10px; left: 10px; padding: 4px 9px; border-radius: 999px; background: color-mix(in srgb, var(--ivory) 92%, transparent); box-shadow: 0 0 0 0.5px rgba(102,102,105,0.12); font-size: 11px; color: var(--ink); }
   .cartel .body .from.linked { cursor: pointer; }
-  #memberLink { font-size: 12px; font-weight: 300; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px; }
   @media (max-width: 767px) { .fgrid { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -1195,35 +1247,43 @@
 
 <header class="bar">
   <span class="word">Wantd</span>
-  <nav class="pill" aria-label="Wantd">
-    <span class="glass" aria-hidden="true"><i class="l"></i><i class="m"></i><i class="r"></i></span>
-    <button type="button" id="tabFeed" aria-current="page"><span data-t="feed">Feed</span></button>
-    <button type="button" id="tabFriends"><span data-t="friends">Friends</span></button>
-    <button type="button" id="tabWishes"><span data-t="wishlist">Wishlist</span></button>
-  </nav>
+  <div class="dock" id="dock">
+    <div class="skin">
+      <label class="finder" id="finder" inert>
+        <svg class="lead" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="5.8"/><path d="M10.9 10.9 L15.3 15.3"/></svg>
+        <input type="search" id="q" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+        <button type="button" class="mark" id="clearQ" hidden><i><svg viewBox="0 0 8 8"><path d="M1 1 L7 7 M7 1 L1 7"/></svg></i></button>
+        <button type="button" class="mark" id="closeQ"><svg viewBox="0 0 12 12"><path d="M1 1 L11 11 M11 1 L1 11"/></svg></button>
+      </label>
+    </div>
+    <nav class="pill" aria-label="Wantd">
+      <span class="glass" aria-hidden="true"><i class="l"></i><i class="m"></i><i class="r"></i></span>
+      <button type="button" id="tabFeed" aria-current="page"><span data-t="feed">Feed</span></button>
+      <button type="button" id="tabFriends"><span data-t="friends">Friends</span></button>
+      <button type="button" id="tabWishes"><span data-t="wishlist">Wishlist</span></button>
+    </nav>
+    <button type="button" class="round" id="searchToggle"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="loupeRing"/><path id="loupeHand"/><path id="loupeBar"/></svg></button>
+    <button type="button" id="memberLink" tabindex="-1"></button>
+  </div>
   <span class="spacer"></span>
 </header>
 
 <main id="main">
+  <!-- What she looks for (SED-1137): a page of its own, over the one she was
+       on, which waits as she left it. -->
+  <section id="hunt" hidden>
+    <p class="hcount" id="huntCount" role="status" hidden></p>
+    <div id="huntState" class="state" role="status" hidden></div>
+    <div class="wall" id="huntWall"></div>
+  </section>
+
   <!-- The river -->
   <section id="river">
-    <div class="head">
+    <div class="head" id="riverHead">
       <span class="label" id="storesLabel" data-t="stores" hidden>Popular Stores</span>
       <span></span>
       <button type="button" class="ffilter" id="feedFilter"><span id="feedFilterLabel"></span><span id="feedFilterValue" hidden><span class="dot">·</span><span class="on"></span></span></button>
-      <button type="button" class="icon-btn" id="searchToggle" aria-label="Search">
-        <svg id="loupe" viewBox="0 0 16 16"><circle cx="6.8" cy="6.8" r="5.2"/><path d="M10.6 10.6 L15 15"/></svg>
-        <svg id="xmark" viewBox="0 0 16 16" hidden><path d="M3 3 L13 13 M13 3 L3 13"/></svg>
-      </button>
       <button type="button" class="icon-btn" id="bell" hidden><svg viewBox="0 0 16 16"><path d="M1.9 12.2c1.4-1.5 1.7-3.1 1.7-5.4C3.6 3.7 5.4 1.7 8 1.7s4.4 2 4.4 5.1c0 2.3.3 3.9 1.7 5.4z"/><path d="M6.2 13.9c.5 1.5 3.1 1.5 3.6 0"/></svg><i id="bellDot" hidden></i></button>
-    </div>
-    <div class="search" id="search" hidden>
-      <label class="field">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="5.2"/><path d="M10.6 10.6 L15 15"/></svg>
-        <input type="search" id="q" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
-        <button type="button" class="clear" id="clearQ" aria-label="Clear" hidden><svg viewBox="0 0 8 8"><path d="M1 1 L7 7 M7 1 L1 7"/></svg></button>
-      </label>
-      <button type="button" id="memberLink"></button>
     </div>
     <div class="stores" id="stores" hidden><div class="track" id="track"></div></div>
     <div id="riverState" class="state tall"><div class="spin"></div><span data-t="loading">Loading the feed…</span></div>
@@ -1317,7 +1377,7 @@
         <div class="head" id="fHead">
           <span class="label" id="fNewLabel" hidden></span>
           <span></span>
-          <button type="button" class="icon-btn" id="fSearch" aria-label="Search"><svg viewBox="0 0 16 16"><circle cx="6.8" cy="6.8" r="5.2"/><path d="M10.6 10.6 L15 15"/></svg></button>
+          
         </div>
         <div class="fstrip" id="fNew"></div>
         <span class="label" id="fPeopleLabel" hidden></span>
@@ -1416,7 +1476,8 @@ function words(dict, en) {
 }
 const T = words("T", {
   feed: "Feed", friends: "Friends", wishlist: "Wishlist",
-  stores: "Popular Stores", search: "Search", searchPrompt: "Search the feed",
+  stores: "Popular Stores", searchPrompt: "Search the feed", searchLists: "Search your lists", findSomeone: "Find someone",
+  foundN: (n) => `${n} of your wants`, foundNone: "Nothing in your lists for that, yet.",
   searching: "Looking through every list...", searchEmpty: "Nothing in the feed for that, yet.",
   loading: "Loading the feed…", onItsWay: "Your feed is on its way.",
   storeEmpty: "Nothing from this shop yet.", wanting: "what people are wanting",
@@ -1432,8 +1493,7 @@ const T = words("T", {
   filter: "Filter", on: "On", budgetEmpty: "Nothing in this price range.", budgetEmptyHint: "Widen the range, or clear the filter.",
 });
 document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = T[el.dataset.t]; });
-document.getElementById("q").placeholder = T.searchPrompt;
-document.getElementById("searchToggle").setAttribute("aria-label", T.search);
+document.getElementById("closeQ").setAttribute("aria-label", T.close);
 document.getElementById("storeBack").setAttribute("aria-label", T.back);
 document.getElementById("pieceClose").setAttribute("aria-label", T.close);
 document.getElementById("clearQ").setAttribute("aria-label", T.clear);
@@ -1877,10 +1937,10 @@ function dropBlocked() {
   river.items = river.items.filter(keep); river.shown -= shownGone;
   store.items = store.items.filter(keep); search.results = search.results.filter(keep);
   // A side's wall drops them by its own rules, whatever the river held.
-  if (sideOn() && !(search.open && search.q)) showSide();
+  if (sideOn()) showSide();
   if (river.items.length + store.items.length + search.results.length === before) return;
-  if (search.open && search.q) { riverWall.reset(); riverWall.add(search.results.filter(searchShows), { counts: countOf, quiet: true }); }
-  else if (!sideOn()) redrawRiver();   // by her rules: never her own pieces, nor what she has (SED-1138)
+  if (search.place === "feed" && search.q) paintFound();
+  if (!sideOn()) redrawRiver();   // by her rules: never her own pieces, nor what she has (SED-1138)
   if (store.host) { storeWall.reset(); storeWall.add(store.items, {}); }
 }
 window.wantdBlocks = { list: blockedOwners, add: blockOwner, drop: dropBlocked };
@@ -2145,8 +2205,7 @@ async function riverAnew() {
   StartPicks.deal(); StartPicks.ready();
   riverY = 0;
   buildStores();
-  if (search.open && search.q) { river.shown = 0; return; }   // her search stays; the river waits under it
-  if (!document.getElementById("river").hidden) window.scrollTo(0, 0);
+  riverFromTop();
   // Women or Men: her side's wall is dealt anew too, and drawn when it lands.
   if (madeFor) { side.items = []; loadSide(); return; }
   showRiver();
@@ -2158,7 +2217,6 @@ const riverReader = () => { const id = meID(); return id && window.Wishes && win
 /// before her list was known (SED-1138): a river dealt by her list never
 /// moves while she is on another tab (SED-1104).
 function riverRefresh() {
-  if (search.open && search.q) return;
   if (document.getElementById("river").hidden) { river.dealAgain = river.dealtFor !== riverReader(); return; }
   // Her side's wall keeps its cards and drops what is no longer hers to see.
   if (sideOn()) { river.dealAgain = false; showSide(); return; }
@@ -2201,7 +2259,7 @@ async function riverTail() {
       if (got.length < PAGE || !ats.length) river.tailExhausted = true;
       else before = river.tailBefore = Math.min(...ats);
       const added = takeIn({ items: got }, false);
-      if (feedBudget.range || sideOn() || (search.open && search.q)) break;   // she is on another wall by now
+      if (feedBudget.range || sideOn()) break;   // she is on another wall by now
       if (added.length && showMoreOfRiver()) break;
     }
   } catch (e) { console.log("tail failed", e); }
@@ -2277,7 +2335,6 @@ function sideForHer() {
 /// (she signed in, her wants arrived, a member was blocked, the width
 /// changed) the wall is dealt afresh. False while there is nothing to show.
 function showSide() {
-  if (search.open && search.q) return true;   // the wall is the search's
   const ours = side.of === madeFor && side.budget === budgetKey();
   const list = ours ? sideForHer() : [];
   if (!list.length) {
@@ -2378,7 +2435,6 @@ async function loadSide() {
 /// No wall of her side: the river, the other side's pieces hidden.
 function sideFellBack() {
   side.down = true;
-  if (search.open && search.q) return;
   riverWall.reset(); river.shown = 0;
   if (!showMoreOfRiver()) riverState.hidden = false;
   if (feedBudget.range && budgetCount() < PAGE) budgetTail();
@@ -2393,7 +2449,7 @@ function sideMore() {
 /// never ask again for a page that failed or one that came back short.
 let footAsked = 0, footQueued = false;
 function nearFoot() {
-  if ((!madeFor && !feedBudget.range) || search.open || document.getElementById("river").hidden) return;
+  if ((!madeFor && !feedBudget.range) || document.getElementById("river").hidden) return;
   if (document.getElementById("riverMore").getBoundingClientRect().top > window.innerHeight + 1200) return;
   if (sideOn()) { sideMore(); return; }
   if (showMoreOfRiver() || Date.now() - footAsked < 1500) return;
@@ -2419,11 +2475,9 @@ function setMadeFor(value) {
   // Everyone's river has its own lane: at once when this browser holds it,
   // else when it lands, if she has not gone down the river yet.
   if (!next) StartPicks.ready().then((late) => { if (late && !madeFor && window.scrollY < 200) riverRefresh(); });
-  if (search.open && search.q) runSearch(search.q);
-  else {
-    if (!document.getElementById("river").hidden) window.scrollTo(0, 0);
-    showRiver();
-  }
+  if (search.place === "feed" && search.q) paintFound();
+  riverFromTop();
+  showRiver();
   if (madeFor && (side.of !== madeFor || side.budget !== budgetKey() || !side.items.length)) loadSide();
   else if (feedBudget.range && !sideOn() && budgetCount() < PAGE) budgetTail();
 }
@@ -2441,7 +2495,7 @@ async function askStartOnce() {
   startAsk.member = id;
   if (await StartPicks.shouldAsk(id, window.Wishes.proof)) { startAsk.due = id; showStart(); }
 }
-const feedAtRest = () => !document.hidden && !document.getElementById("river").hidden && window.scrollY < 8 && !search.open
+const feedAtRest = () => !document.hidden && !document.getElementById("river").hidden && window.scrollY < 8 && !search.place
   && !pieceOpen && !layers.some((l) => l.isOpen()) && !!riverWall.el.querySelector(".card");
 async function showStart() {
   if (!startAsk.due || startAsk.busy) return;
@@ -2568,7 +2622,7 @@ async function budgetTail() {
   if (!fb.range || fb.loading || fb.exhausted) return;
   const ask = fb.ask;
   fb.loading = true;
-  if (!river.shown && !sideOn() && !(search.open && search.q)) budgetState(true);
+  if (!river.shown && !sideOn()) budgetState(true);
   let before = fb.before;
   if (before == null) {
     const ats = river.items.map((it) => it.at).filter((v) => typeof v === "number" && isFinite(v));
@@ -2610,7 +2664,7 @@ async function budgetTail() {
     if (fb.exhausted) break;
   }
   fb.loading = false;
-  if ((search.open && search.q) || sideOn() || document.getElementById("river").hidden) return;
+  if (sideOn() || document.getElementById("river").hidden) return;
   if (added) { showMoreOfRiver(); requestAnimationFrame(nearFoot); }
   else if (!river.shown) budgetState(false);
 }
@@ -2667,16 +2721,14 @@ function setBudget(range) {
   if (budgetKey() === was) return;
   resetBudgetTail();
   if (madeFor) side.down = false;
-  if (search.open && search.q) runSearch(search.q);
-  else {
-    if (!document.getElementById("river").hidden) window.scrollTo(0, 0);
-    if (!range) {
-      riverState.className = "state tall"; riverState.textContent = "";
-      const spin = document.createElement("div"); spin.className = "spin";
-      riverState.appendChild(spin); riverState.appendChild(document.createTextNode(T.loading));
-    }
-    showRiver();
+  if (search.place === "feed" && search.q) paintFound();
+  riverFromTop();
+  if (!range) {
+    riverState.className = "state tall"; riverState.textContent = "";
+    const spin = document.createElement("div"); spin.className = "spin";
+    riverState.appendChild(spin); riverState.appendChild(document.createTextNode(T.loading));
   }
+  showRiver();
   if (madeFor) loadSide();
   else if (range && budgetCount() < PAGE) budgetTail();
 }
@@ -2873,17 +2925,98 @@ function marqueeRun(set) {
 })();
 
 // ---------------------------------------------------------------------------
-// Search: the worker's, 60 pieces a query, a fresh wall each keystroke.
+// Search, always in reach (SED-1137, Agathe, 25 Dec 2026): the loupe beside
+// the tabs, on every page and however far down. In the Feed the worker's 60
+// pieces a query, in the Wishlist her own lists, in Friends a member. The
+// answer is a page of its own (#hunt): the one she was on is only put aside,
+// never touched, so the cross gives it back at the very same spot.
 // ---------------------------------------------------------------------------
-const search = { open: false, q: "", results: [], timer: null, seq: 0 };
-const searchBox = document.getElementById("search"), qInput = document.getElementById("q");
-const searchWall = riverWall;   // the same wall, dealt afresh
-function setSearchOpen(on) {
-  search.open = on;
-  searchBox.hidden = !on;
-  document.getElementById("loupe").hidden = on;
-  document.getElementById("xmark").hidden = !on;
-  if (on) { qInput.focus(); } else { qInput.value = ""; search.q = ""; showRiver(); }
+const search = { place: "", q: "", results: [], timer: null, seq: 0, looking: false, from: "", y: 0, key: "" };
+const dock = document.getElementById("dock"), barEl = dock.parentElement, finder = document.getElementById("finder");
+const qInput = document.getElementById("q"), clearQ = document.getElementById("clearQ"), searchRound = document.getElementById("searchToggle"), memberWay = document.getElementById("memberLink");
+const huntEl = document.getElementById("hunt"), huntState = document.getElementById("huntState"), huntCount = document.getElementById("huntCount");
+const huntWall = makeWall(document.getElementById("huntWall"));
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+clearQ.setAttribute("aria-label", T.clear);
+
+/// What the loupe looks through, from the word she is under. A visitor has
+/// no list of her own: there too, the feed.
+function searchPlace() {
+  const on = document.querySelector('.pill button[aria-current="page"]');
+  if (on && on.id === "tabFriends") return "friends";
+  return on && on.id === "tabWishes" && meID() ? "lists" : "feed";
+}
+/// The round says what it does, for who hears the page.
+function nameRound() {
+  const label = search.place ? T.close : { friends: T.findSomeone, lists: T.searchLists, feed: T.searchPrompt }[searchPlace()];
+  searchRound.setAttribute("aria-label", label);
+  searchRound.setAttribute("aria-expanded", String(!!search.place));
+}
+function openSearch() {
+  if (search.place) return;
+  const place = searchPlace();
+  if (place === "friends") { if (window.Friends) window.Friends.find(); return; }
+  search.place = place;
+  const prompt = place === "lists" ? T.searchLists : T.searchPrompt;
+  qInput.placeholder = prompt; qInput.setAttribute("aria-label", prompt);
+  finder.inert = false;
+  dock.classList.add("open");
+  // Within her touch: a phone raises its keyboard for nothing else.
+  qInput.focus({ preventScroll: true });
+  paintAsking(); nameRound(); dockMove(1);
+}
+function closeSearch(backToRound) {
+  if (!search.place) return;
+  clearTimeout(search.timer);
+  search.place = ""; search.q = ""; search.seq += 1; search.looking = false;
+  uncover();
+  qInput.value = ""; clearQ.hidden = true;
+  qInput.blur(); finder.inert = true;
+  dock.classList.remove("open");
+  paintAsking(); nameRound(); dockMove(0); seatBar();
+  if (backToRound) searchRound.focus({ preventScroll: true });
+}
+/// Nothing to answer yet: her page stands back behind the field, and the
+/// way to a member is offered.
+const asking = () => !!search.place && !search.from;
+function paintAsking() {
+  document.body.classList.toggle("asking", asking());
+  const way = asking() && search.place === "feed";
+  dock.classList.toggle("offer", way); memberWay.tabIndex = way ? 0 : -1;
+}
+/// The answer's page over hers, which keeps its cards and its spot.
+function cover() {
+  if (search.from) return;
+  search.from = ["river", "store", "wishes", "friends", "follows", "activity"].find((id) => !document.getElementById(id).hidden) || "river";
+  search.y = window.scrollY;
+  document.getElementById(search.from).hidden = true;
+  // The feed's own Filter and bell stay above its answers.
+  if (search.place === "feed") huntEl.prepend(document.getElementById("riverHead"));
+  huntEl.hidden = false;
+  window.scrollTo(0, 0);
+  if (!calm.matches) huntEl.animate([{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+}
+function uncover() {
+  if (!search.from) return;
+  const id = search.from, page = document.getElementById(id);
+  let y = search.y;
+  search.from = ""; search.results = []; search.key = "";
+  huntEl.hidden = true; huntWall.reset(); huntCount.hidden = true; huntState.hidden = true;
+  if (huntEl.contains(document.getElementById("riverHead"))) document.getElementById("river").prepend(document.getElementById("riverHead"));
+  page.hidden = false;
+  if (id === "river") {
+    if (river.dealAgain) { y = 0; riverRefresh(); }
+    // Her budget changed over the answers: the river under them says where it is.
+    if (feedBudget.range && !sideOn() && !river.shown && !showMoreOfRiver()) budgetState(feedBudget.loading);
+  }
+  window.scrollTo(0, y);
+  if (!calm.matches) page.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+}
+/// The river is dealt anew: she reads it from its top, now or when the
+/// answer over it closes.
+function riverFromTop() {
+  if (search.from === "river") search.y = 0;
+  else if (!document.getElementById("river").hidden) window.scrollTo(0, 0);
 }
 function showRiver() {
   document.getElementById("stores").hidden = !popular.length || !document.getElementById("track").childElementCount;
@@ -2894,10 +3027,8 @@ function showRiver() {
 }
 async function runSearch(q) {
   const seq = ++search.seq;
-  document.getElementById("stores").hidden = true; document.getElementById("storesLabel").hidden = true;
-  riverWall.reset();
-  document.getElementById("riverWall").hidden = true;
-  riverState.hidden = false; riverState.className = "state serif"; riverState.textContent = T.searching;
+  search.looking = true;
+  if (!search.results.length) paintFound();
   let page = null;
   try { page = await getJSON(`/search?q=${encodeURIComponent(q)}&limit=60`); } catch (e) {}
   if (seq !== search.seq) return;
@@ -2905,39 +3036,153 @@ async function runSearch(q) {
   const items = (page && page.items || []).filter((it) => it.n && it.u && hasPhoto(it) && !gone.includes(it.o));
   const seen = new Set(); const uniq = [];
   for (const it of items) { const k = urlKey(it.u); if (!seen.has(k)) { seen.add(k); uniq.push(it); } }
-  search.results = uniq;
-  // The other side's pieces stay out of a search too, as in the app.
-  const shown = uniq.filter(searchShows);
-  if (!shown.length) {
-    // A search that finds nothing becomes a want: the stores are one tap
-    // away (FeedView.searchEmptyState, SED-622).
-    riverState.textContent = "";
-    riverState.appendChild(document.createTextNode(T.searchEmpty));
-    const find = document.createElement("button"); find.type = "button"; find.className = "findstores"; find.textContent = T.findStores;
-    find.addEventListener("click", () => { setSearchOpen(false); document.getElementById("stores").scrollIntoView({ behavior: "smooth", block: "start" }); });
-    riverState.appendChild(find);
-    return;
-  }
-  riverState.hidden = true;
-  document.getElementById("riverWall").hidden = false;
-  riverWall.add(shown, { counts: countOf, quiet: true });
+  search.results = uniq; search.looking = false;
+  window.scrollTo(0, 0);
+  paintFound();
 }
+/// The answer as it stands: the feed's under her Filter (the other side's
+/// pieces stay out, as in the app), or her own pieces.
+function paintFound() {
+  if (!search.from) return;
+  const hers = search.place === "lists";
+  const list = hers ? (window.Wishes ? window.Wishes.found(search.q) : []) : search.results.filter(searchShows);
+  // The same answer stays as it is: no photo blinks for nothing.
+  const key = JSON.stringify([huntWall.count === columnsNow(), hers, list.map((it) => [it.id, it.st, it.n, it.pt, it.pa, it.i, it.mw ? 1 : 0])]);
+  huntCount.hidden = !hers || !list.length;
+  if (hers && list.length) huntCount.textContent = T.foundN(list.length);
+  huntState.hidden = !!list.length;
+  if (key !== search.key) {
+    huntWall.reset();
+    huntWall.add(list, hers ? { own: true, star: true, counts: window.Wishes.wantedCount } : { counts: countOf, quiet: true });
+    search.key = key;
+  }
+  if (list.length) return;
+  huntState.className = "state serif";
+  huntState.textContent = hers ? T.foundNone : search.looking ? T.searching : T.searchEmpty;
+  if (hers || search.looking) return;
+  // A search that finds nothing becomes a want: the stores are one tap
+  // away (FeedView.searchEmptyState, SED-622).
+  const find = document.createElement("button"); find.type = "button"; find.className = "findstores"; find.textContent = T.findStores;
+  find.addEventListener("click", () => {
+    const elsewhere = search.from !== "river";
+    closeSearch();
+    if (elsewhere) go({});
+    setTimeout(() => document.getElementById("stores").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "center" }), elsewhere ? 160 : 0);
+  });
+  huntState.appendChild(find);
+}
+/// Her pieces changed under the answer (a card edited, deleted, signed out).
+window.wantdRefound = () => {
+  nameRound();
+  if (search.place !== "lists") return;
+  if (!meID()) closeSearch(); else if (search.q) paintFound();
+};
 qInput.addEventListener("input", () => {
   const q = qInput.value.trim();
-  document.getElementById("clearQ").hidden = !q;
+  clearQ.hidden = !qInput.value;
   clearTimeout(search.timer);
-  if (!q) { search.q = ""; search.seq++; showRiver(); return; }
-  // Two letters at least, as the app (FeedView.normalizedSearch).
-  if (q.length < 2) return;
-  search.timer = setTimeout(() => { if (q !== search.q) { search.q = q; runSearch(q); } }, 280);
+  // Two letters at least, as the app (SearchDesk.enough).
+  if (q.length < 2) { search.q = ""; search.seq += 1; search.looking = false; uncover(); paintAsking(); return; }
+  if (q === search.q && !search.looking) return;
+  if (search.place === "lists") { search.q = q; cover(); window.scrollTo(0, 0); paintFound(); }
+  else {
+    search.looking = true; cover(); if (!search.results.length) paintFound();
+    search.timer = setTimeout(() => { search.q = q; runSearch(q); }, 280);
+  }
+  paintAsking();
 });
-qInput.addEventListener("keydown", (e) => { if (e.key === "Escape") setSearchOpen(false); });
+qInput.addEventListener("keydown", (e) => { if (e.key === "Enter") qInput.blur(); });
+/// Escape closes the search, unless something is open above it.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !search.place || pieceOpen || layers.some((l) => l.isOpen())) return;
+  e.preventDefault(); closeSearch(true);
+}, true);
 /// Going down the results she is done typing: the keyboard leaves for good.
-/// The cursor stayed in the field at the top, and a card or a sheet closing
-/// gave it back, keyboard and page with it (SED-1140, as on the iPhone).
-document.addEventListener("touchmove", () => { if (document.activeElement === qInput) qInput.blur(); }, { passive: true });
-document.getElementById("clearQ").addEventListener("click", () => { qInput.value = ""; qInput.dispatchEvent(new Event("input")); qInput.focus(); });
-document.getElementById("searchToggle").addEventListener("click", () => setSearchOpen(!search.open));
+/// The cursor stayed in the field, and a card or a sheet closing gave it
+/// back, keyboard and page with it (SED-1140, as on the iPhone).
+document.addEventListener("touchmove", () => { if (document.activeElement === qInput) qInput.blur(); if (asking()) closeSearch(); }, { passive: true });
+document.addEventListener("wheel", (e) => { if (asking() && !dock.contains(e.target)) closeSearch(); }, { passive: true });
+document.addEventListener("click", (e) => { if (asking() && !dock.contains(e.target)) closeSearch(); });
+// The bar's own buttons never take the cursor out of the field.
+dock.addEventListener("mousedown", (e) => { if (search.place && e.target !== qInput) e.preventDefault(); });
+// Nothing typed and the cursor gone: she went back to her page.
+qInput.addEventListener("blur", (e) => {
+  setTimeout(seatBar, 0);
+  if (asking() && !qInput.value.trim() && document.hasFocus() && !dock.contains(e.relatedTarget)) closeSearch();
+});
+qInput.addEventListener("focus", () => setTimeout(seatBar, 0));
+clearQ.addEventListener("click", () => { qInput.value = ""; qInput.dispatchEvent(new Event("input")); qInput.focus({ preventScroll: true }); });
+document.getElementById("closeQ").addEventListener("click", () => closeSearch());
+searchRound.addEventListener("click", () => (search.place ? closeSearch() : openSearch()));
+
+/// The movement: one number, from the loupe to the cross and back, that
+/// settles without a bounce (the app's Animation.search, .smooth 0.38) and
+/// turns round from wherever it is.
+const dockAt = { o: 0, v: 0, to: 0, t: 0, raf: 0 };
+function dockMove(to) {
+  dockAt.to = to;
+  if (calm.matches || document.hidden) { cancelAnimationFrame(dockAt.raf); dockAt.raf = 0; dockAt.o = to; dockAt.v = 0; paintDock(); return; }
+  if (dockAt.raf) return;
+  dockAt.t = performance.now();
+  const step = (now) => {
+    const dt = Math.min(0.05, Math.max(0, (now - dockAt.t) / 1000)), w = 2 * Math.PI / 0.38; dockAt.t = now;
+    const d = dockAt.o - dockAt.to, c = dockAt.v + w * d, fall = Math.exp(-w * dt);
+    dockAt.o = dockAt.to + (d + c * dt) * fall; dockAt.v = (dockAt.v - c * w * dt) * fall;
+    const there = Math.abs(dockAt.o - dockAt.to) < 0.001 && Math.abs(dockAt.v) < 0.02;
+    if (there) { dockAt.o = dockAt.to; dockAt.v = 0; }
+    paintDock();
+    dockAt.raf = there ? 0 : requestAnimationFrame(step);
+  };
+  dockAt.raf = requestAnimationFrame(step);
+}
+function paintDock() {
+  const o = Math.min(1, Math.max(0, dockAt.o));
+  dock.style.setProperty("--o", o.toFixed(4));
+  // On a wide screen the loupe stays a loupe: the field carries its own cross.
+  loupeCross(REGULAR.matches ? 0 : o);
+}
+/// The loupe that becomes the cross, in one line (the app's LoupeCross): the
+/// ring undoes itself, its handle runs on to be the first stroke, the second
+/// one crosses it.
+function loupeCross(turn) {
+  const ease = (a, b) => Math.min(1, Math.max(0, (turn - a) / (b - a))), n = (v) => (v * 16).toFixed(2);
+  const ring = 1 - ease(0, 0.5), half = Math.PI * ring, far = Math.PI * 1.25;
+  const at = (a) => `${n(0.42 + 0.36 * Math.cos(a))} ${n(0.42 + 0.36 * Math.sin(a))}`, r = n(0.36);
+  document.getElementById("loupeRing").setAttribute("d", ring > 0.01 ? `M${at(far - half)}A${r} ${r} 0 0 1 ${at(far)}A${r} ${r} 0 0 1 ${at(far + half)}` : "");
+  const a = n(0.675 + (0.12 - 0.675) * turn), b = n(0.96 + (0.88 - 0.96) * turn), reach = 0.38 * ease(0.5, 1);
+  document.getElementById("loupeHand").setAttribute("d", `M${a} ${a}L${b} ${b}`);
+  document.getElementById("loupeBar").setAttribute("d", reach > 0.01 ? `M${n(0.5 + reach)} ${n(0.5 - reach)}L${n(0.5 - reach)} ${n(0.5 + reach)}` : "");
+}
+/// Room for the tabs and the round in every language: the words come closer,
+/// then smaller, before anything leaves the screen.
+function fitDock() {
+  const pill = dock.querySelector(".pill"), set = (k, v) => dock.style.setProperty(k, v);
+  if (REGULAR.matches) {
+    set("--room", Math.max(180, Math.min(290, (barEl.clientWidth - pill.offsetWidth) / 2 - 30)) + "px");
+    dock.classList.toggle("long", memberWay.offsetWidth > finder.offsetWidth);
+  } else {
+    const full = dock.clientWidth - 48 - 8;
+    let pad = 20, word = 16;
+    set("--pad", pad + "px"); set("--word", word + "px");
+    for (let w = pill.scrollWidth; w > full && word > 11; w = pill.scrollWidth) {
+      if (pad > 8) pad = Math.max(8, Math.floor(pad - (w - full) / 6)); else word -= 0.5;
+      set("--pad", pad + "px"); set("--word", word + "px");
+    }
+    set("--pw", pill.offsetWidth + "px");
+  }
+  paintDock(); seatBar();
+}
+/// A phone's keyboard covers the foot of the page without moving it: the bar
+/// is lifted onto it, 8 off the keys.
+function seatBar() {
+  const v = window.visualViewport;
+  if (!v || REGULAR.matches || document.activeElement !== qInput || v.scale > 1.01) { barEl.style.transform = ""; barEl.classList.remove("typing"); return; }
+  const lift = barEl.offsetTop + barEl.offsetHeight - (v.offsetTop + v.height);
+  const up = lift > 80;
+  barEl.classList.toggle("typing", up);
+  barEl.style.transform = up ? `translateY(${-Math.round(lift)}px)` : "";
+}
+if (window.visualViewport) for (const e of ["resize", "scroll"]) window.visualViewport.addEventListener(e, seatBar);
 
 // ---------------------------------------------------------------------------
 // A shop's page: /store, 120 at a time, one card a product.
@@ -3403,6 +3648,7 @@ let arriving = null;
 /// apps (wtd-louise663c, 2026-11-23, SED-1104).
 let riverY = 0;
 function show(section, animate) {
+  closeSearch();   // her page is given back first, at its spot
   const next = document.getElementById(section);
   const onRiver = !document.getElementById("river").hidden;
   if (onRiver && section !== "river") riverY = window.scrollY;
@@ -3422,7 +3668,7 @@ function show(section, animate) {
 }
 function markTab(id) {
   for (const b of document.querySelectorAll(".pill button")) { if (b.id === id) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
-  seatGlass(true);
+  seatGlass(true); nameRound();
 }
 /// The glass of the pill under the current word: left cap, middle, right
 /// cap, placed by transform alone. A change of word glides (glide); a
@@ -3449,6 +3695,7 @@ function seatGlass(animate) {
   for (const s of document.querySelectorAll(".pill button span")) if (s.dataset.label !== s.textContent) s.dataset.label = s.textContent;
   const b = document.querySelector('.pill button[aria-current="page"]');
   if (!b) return;
+  if (!animate || !glass.at) fitDock();
   const L = b.offsetLeft, R = b.offsetLeft + b.offsetWidth;
   if (animate && glass.at && !matchMedia("(prefers-reduced-motion: reduce)").matches && (glass.at[0] !== L || glass.at[1] !== R)) glide(L, R);
   else { for (const a of glass.anims) a.cancel(); glass.anims = []; placeGlass(L, R); }
@@ -3520,7 +3767,7 @@ function render(st, animate) {
 }
 // The word tapped again scrolls to the top; judged on the screen asked for
 // (`want`), not the one drawn, which follows a frame later.
-const toTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
+const toTop = () => (search.place ? closeSearch() : window.scrollTo({ top: 0, behavior: "smooth" }));
 document.getElementById("tabFeed").addEventListener("click", () => { if (want.tab || want.store) go({}); else toTop(); });
 document.getElementById("tabWishes").addEventListener("click", () => { if (want.tab !== "wishes") go({ tab: "wishes" }); else toTop(); });
 document.getElementById("tabFriends").addEventListener("click", () => { if (want.tab !== "friends" || want.u) go({ tab: "friends" }); else toTop(); });
@@ -3532,7 +3779,7 @@ window.addEventListener("popstate", (e) => {
   const u = new URL(location.href);
   const st = e.state || { store: u.searchParams.get("store") || "", name: "", tab: u.searchParams.get("tab") || "", u: u.searchParams.get("u") || "", list: u.searchParams.get("list") || "" };
   const p = u.searchParams.get("p");
-  if (pieceOpen && !p) { closePiece(true); if (st.store !== store.host) render(st, true); return; }
+  if (pieceOpen && !p) { closePiece(true); if (st.store !== store.host && !search.from) render(st, true); return; }
   if (p && pieceOpen && st.store === want.store && st.tab === want.tab && st.u === want.u) {
     // Back from a piece of More like this to the piece under it: the page
     // below is not drawn again.
@@ -3581,7 +3828,7 @@ function openDeepLink() {
 const io = new IntersectionObserver((entries) => {
   for (const en of entries) {
     if (!en.isIntersecting) continue;
-    if (en.target.id === "riverMore" && !search.open) { if (sideOn()) sideMore(); else if (!showMoreOfRiver()) riverTail(); }
+    if (en.target.id === "riverMore") { if (sideOn()) sideMore(); else if (!showMoreOfRiver()) riverTail(); }
     if (en.target.id === "storeMore" && store.host) storeMore(store.seq);
   }
 }, { rootMargin: "1200px 0px" });
@@ -3590,8 +3837,8 @@ io.observe(document.getElementById("storeMore"));
 
 // Five columns or two: the wall is dealt again when the width crosses over.
 REGULAR.addEventListener("change", () => {
-  if (search.open && search.q) { riverWall.reset(); riverWall.add(search.results.filter(searchShows), { counts: countOf, quiet: true }); }
-  else if (sideOn()) { riverWall.reset(); showSide(); }
+  if (search.q) paintFound();
+  if (sideOn()) { riverWall.reset(); showSide(); }
   else redrawRiver();
   if (store.host) { storeWall.reset(); storeWall.add(store.items, {}); }
   if (like.item) { likeWall.reset(); likeWall.add(like.items, { counts: countOf, quiet: true }); }
@@ -3599,7 +3846,7 @@ REGULAR.addEventListener("change", () => {
 </script>
 <script src="/feed/account.js?v=16"></script>
 <script src="/feed/order.js?v=1"></script>
-<script src="/feed/wishes.js?v=63"></script>
-<script src="/feed/friends.js?v=28"></script>
+<script src="/feed/wishes.js?v=64"></script>
+<script src="/feed/friends.js?v=29"></script>
 </body>
 </html>

@@ -1326,7 +1326,6 @@ let wired = false;
 function wire() {
   K.buildDoor($("fDoorWays"));
   $("fNewLabel").textContent = F.newFromFriends;
-  $("fSearch").addEventListener("click", openMemberSearch);
   $("vBack").addEventListener("click", () => history.back());
   $("vFollow").addEventListener("click", toggleFollow);
   $("vPledge").textContent = F.pledge; $("vPledge").addEventListener("click", openPledgeSheet);
@@ -1340,8 +1339,10 @@ function wire() {
   $("vFilter").addEventListener("click", openVisitFilter);
 }
 // On the Feed too, from the first page (FeedView.swift:990): the member link.
-$("memberLink").textContent = F.lookingMember; $("memberLink").addEventListener("click", openMemberSearch);
+$("memberLink").textContent = F.lookingMember; fitDock(); $("memberLink").addEventListener("click", () => { closeSearch(); openMemberSearch(); });
 window.Friends = {
+  /// The loupe beside the tabs, in Friends (SED-1137).
+  find: openMemberSearch,
   peekActivity,
   /// Her own pieces just arrived: the news takes their names and photos.
   piecesKnown() { if (K.DEMO && onActivity() && !act.loading) { loadActivity(); return; } if (act.loaded) { buildActivity(); paintActivity(); } },

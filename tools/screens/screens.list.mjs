@@ -54,7 +54,9 @@ export const NOT_COVERED = {
 export const SCREENS = [
   // ---- Pages.
   { screen: "feed", title: "Feed", kind: "page", start: "/feed/", ready: "#riverWall .card" },
-  { screen: "feed-search", title: "Feed, search open", kind: "page", start: "/feed/", ready: "#riverWall .card", open: async (h) => { await h.click("#searchToggle"); await Promise.all([h.page.waitForResponse((r) => r.url().includes("/__api/search")), h.fill("#q", "coat")]); await h.page.waitForTimeout(300); await h.wait("#riverWall .card"); } },
+  { screen: "feed-search-open", title: "Feed, the field open, nothing typed", kind: "page", start: "/feed/", ready: "#riverWall .card", open: async (h) => { await h.click("#searchToggle"); await h.page.waitForTimeout(700); } },
+  { screen: "feed-search", title: "Feed, search open", kind: "page", start: "/feed/", ready: "#riverWall .card", open: async (h) => { await h.click("#searchToggle"); await Promise.all([h.page.waitForResponse((r) => r.url().includes("/__api/search")), h.fill("#q", "coat")]); await h.page.waitForTimeout(300); await h.wait("#huntWall .card"); } },
+  { screen: "wishlist-search", title: "Wishlist, search in her lists", kind: "page", start: "/feed/?tab=wishes", ready: "#wWall .card", open: async (h) => { await h.click("#searchToggle"); await h.fill("#q", "le"); await h.wait("#huntWall .card"); await h.page.waitForTimeout(500); } },
   { screen: "store", title: "A shop's page", kind: "page", start: "/feed/?store=arket.com", ready: "#storeWall .card" },
   { screen: "wishlist", title: "Wishlist", kind: "page", start: "/feed/?tab=wishes", ready: "#wWall .card" },
   { screen: "wishlist-door", title: "Wishlist, signed out (the doors)", kind: "page", signedIn: false, start: "/feed/?tab=wishes&bridge", ready: "#wDoor:not([hidden]) .way" },
@@ -142,7 +144,7 @@ export const SCREENS = [
 
   // ---- Friends.
   { screen: "member-search", title: "Find a member", kind: "sheet", start: "/feed/?tab=friends", ready: "#fPeople .fcard", sites: ["friends.js#openMemberSearch"],
-    open: async (h) => { await h.click("#fSearch"); await h.wait(SHEET); await h.fill("#wSheetPanel input", "wtd"); await h.wait("#wSheetPanel .fwaitrow"); }, target: SHEET },
+    open: async (h) => { await h.click("#searchToggle"); await h.wait(SHEET); await h.fill("#wSheetPanel input", "wtd"); await h.wait("#wSheetPanel .fwaitrow"); }, target: SHEET },
   { screen: "pledge-offer", title: "Offer an amount (promise)", kind: "sheet", start: visit, ready: "#vWall .card", sites: ["friends.js#openPledgeSheet"], open: async (h) => { await h.click("#vPledge"); }, target: SHEET },
   { screen: "rewant-which-list", title: "Want it too: which list?", kind: "sheet", start: visit, ready: "#vWall .card", sites: ["friends.js#wantPiece"],
     open: async (h) => { await visitPiece(1)(h); await h.click("#pieceBody .flines > .wline >> nth=0"); }, target: SHEET },

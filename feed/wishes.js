@@ -861,7 +861,25 @@ async function shareMine(l) {
 let wallKey = "";
 const keyOfWall = (list) => JSON.stringify([me.loading && !me.loaded, me.error || "", me.shelf, me.listID, me.view, viewColumns(me.view), !!me.budget,
   list.map((it) => [it.id, it.st, it.n, it.pt, it.i, it.ia, it.rb, it.note ? 1 : 0, it.gift ? 1 : 0, it.l, wantedCount(it)])]);
+/// Her words over every list at once (SED-1137), the co-members' pieces of a
+/// shared list included, in the order of her own; what she already has comes
+/// last. The app's rule (SearchWords): every word of two letters, in the
+/// name, the maker, the shop or its address, singular or plural.
+const plainWords = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function found(words) {
+  const tokens = plainWords(words).split(/\s+/).filter((t) => [...t].length >= 2);
+  if (!tokens.length || !me.id) return [];
+  const seen = new Set();
+  const list = me.items.concat(...Object.values(me.extras || {})).filter((it) => {
+    if (!it || seen.has(it.id)) return false; seen.add(it.id);
+    let host = ""; try { host = new URL(it.u).hostname.replace(/^www\./, ""); } catch (e) {}
+    const hay = plainWords([it.n, it.b, it.s, host].join(" "));
+    return tokens.every((t) => hay.includes(t) || (t.endsWith("s") && hay.includes(t.slice(0, -1))));
+  }).sort((a, b) => (b.mw ? 1 : 0) - (a.mw ? 1 : 0) || a.si - b.si || b.at - a.at);
+  return list.filter((it) => !isHad(it)).concat(list.filter(isHad));
+}
 function paintWall() {
+  if (window.wantdRefound) window.wantdRefound();
   const host = $("wWall"), state = $("wState");
   const list = shown();
   // The same picture as last time stays as it is: no card is torn down to
@@ -4148,6 +4166,7 @@ window.Wishes = {
   /// and what the worker knows her by.
   latestLinks: (n) => (me.loaded ? me.items.filter((it) => it.u).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, n).map((it) => it.u) : null),
   proof: ratingProof,
+  found, wantedCount,
   myHandle: () => (me.id && me.profile && me.profile.h) || "",
   /// The products she already has, by their link: the river leaves them out.
   myKeys: () => (me.loaded ? new Set(me.items.filter((it) => it.u).map((it) => urlKey(it.u))) : null),
