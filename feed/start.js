@@ -204,6 +204,13 @@ function build(page, { photos, act, done, later }) {
     b.style.setProperty("--ar", String(1 / ratioOf(it)));
     b.setAttribute("aria-label", it.n); b.setAttribute("aria-pressed", "false");
     photoInto(b, it);
+    // A shop that refuses its photo leaves no empty place: there is nothing to touch.
+    b.addEventListener("error", () => setTimeout(() => {
+      if (b.querySelector("img")) return;
+      b.remove(); it.gone = true;
+      const at = chosen.indexOf(it.mk);
+      if (at >= 0 && !leaving) { chosen.splice(at, 1); go.disabled = chosen.length < LEAST; }
+    }), true);
     const c = node("span", "lcheck"); c.innerHTML = CHECK; b.appendChild(c);
     b.addEventListener("click", () => {
       if (leaving) return;
@@ -224,7 +231,7 @@ function build(page, { photos, act, done, later }) {
     if (n === columns) return;
     columns = n; wall.textContent = "";
     const cols = Array.from({ length: n }, () => wall.appendChild(node("div"))), tall = cols.map(() => 0);
-    photos.forEach((it, i) => { const k = tall.indexOf(Math.min(...tall)); cols[k].appendChild(tiles[i]); tall[k] += ratioOf(it) + 0.06; });
+    photos.forEach((it, i) => { if (it.gone) return; const k = tall.indexOf(Math.min(...tall)); cols[k].appendChild(tiles[i]); tall[k] += ratioOf(it) + 0.06; });
   };
   new ResizeObserver(lay).observe(page);
 }

@@ -19,6 +19,7 @@ async function open(opts, { start = "/feed/", side = "", signed = true, state = 
   const calls = [], errors = [];
   await context.route("**/*", (route) => {
     const req = route.request(), u = req.url();
+    if (state.refused && u.includes(state.refused)) return route.abort();
     if (u.startsWith("https://img.fixture.test/")) return route.fulfill({ status: 200, contentType: "image/svg+xml", body: photo(u) });
     let body = null; try { body = req.postDataJSON(); } catch (e) {}
     if (u.includes("/__api/feed/start")) calls.push({ path: u.replace(/^.*__api/, ""), body });
@@ -131,6 +132,13 @@ job(async () => {
   await o.page.locator("#riverWall .card .photo").first().click(); await o.wait(3500);
   check("never over an open card", await o.page.locator("#wStart").isHidden() && !o.state.done);
   await o.context.close();
+});
+// ---- A shop refuses its photo.
+job(async () => {
+  const t = await open({}, { state: { refused: "S0-A1" } });
+  await t.asked(); await t.wait(800);
+  check("a refused photo leaves no empty place", await t.page.locator("#wStart .lphoto").count() === 29);
+  await t.context.close();
 });
 // ---- Women chosen: her side's own wall.
 job(async () => {
