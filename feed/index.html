@@ -42,10 +42,11 @@
   var asked = /[?&]lang=([A-Za-z-]+)/.exec(location.search);
   if (asked && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && (asked[1] === "en" || known.indexOf(asked[1]) >= 0)) pick = asked[1];
   window.WANTD_LANG = pick;
-  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=24"><\/script>');
+  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=25"><\/script>');
 })();
 </script>
 <script src="/feed/ck.js?v=1"></script>
+<script src="/feed/start.js?v=1"></script>
 <style>
   /* The app's own tokens (ContentView.swift wantdAdaptive, Color.kt). */
   :root {
@@ -1006,6 +1007,48 @@
   #wEnter .ewords { display: flex; gap: 22px; }
   #wEnter .ewords .equiet { margin: 0; }
   /* The welcome: the wordmark inks itself in, left to right. */
+  /* Tap what you love (SED-1139): a line, the wall of photos, one act over
+     its foot. On the entrance's cobalt, or on the feed's own paper. */
+  .love { --lground: var(--ivory); --link: var(--ink); --lsoft: var(--ink-soft); --lrest: var(--ivory-deep); --ledge: 12px; --lside: 20px; background: var(--lground); color: var(--link); }
+  #wEnter .love { --lground: #0228B2; --link: #F6F4EE; --lsoft: rgba(246,244,238,0.68); --lrest: #2949BC; --ledge: 20px; --lside: 30px; }
+  #wEnter .epage.love { max-width: none; min-height: 0; height: 100%; margin: 0; padding: 0; display: block; }
+  #wStart { z-index: 48; background: var(--ivory); opacity: 0; transition: opacity 0.3s ease; }
+  #wStart[hidden] { display: none; }
+  #wStart.in { opacity: 1; }
+  #wStart:focus, #wStart:focus-visible { outline: none; }
+  #wStart .love { position: relative; height: 100%; }
+  .love .lscroll { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: env(safe-area-inset-top) var(--ledge) calc(150px + env(safe-area-inset-bottom)); }
+  .love .lwords { padding: 28px calc(var(--lside) - var(--ledge)) 22px; }
+  .love .lwords h1 { font-size: 31px; font-weight: 300; letter-spacing: -0.6px; line-height: 39px; }
+  .love .lwords p { font-size: 13px; font-weight: 300; color: var(--lsoft); margin-top: 10px; }
+  .love .lwall { display: flex; gap: 8px; align-items: flex-start; }
+  .love .lwall > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .love .lphoto { position: relative; display: block; width: 100%; border-radius: 14px; overflow: hidden; background: var(--ivory-deep); transition: opacity 0.12s ease; touch-action: manipulation; }
+  .love .lphoto:active { opacity: 0.72; }
+  .love .lphoto img { width: 100%; height: auto; }
+  .love .lphoto.waiting { aspect-ratio: var(--ar, 1); }
+  .love .lphoto.waiting img { position: absolute; inset: 0; height: 100%; object-fit: contain; opacity: 0; }
+  .love .lcheck { position: absolute; top: 7px; right: 7px; width: 24px; height: 24px; border-radius: 50%; background: #0228B2; display: grid; place-items: center; opacity: 0; transition: opacity 0.18s ease; }
+  [dir="rtl"] .love .lcheck { right: auto; left: 7px; }
+  .love .lcheck svg { width: 13px; height: 13px; fill: none; stroke: #FFFFFF; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .love .lphoto[aria-pressed="true"] .lcheck { opacity: 1; }
+  .love .lfoot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; padding: 44px var(--lside) calc(24px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, color-mix(in srgb, var(--lground) 0%, transparent), var(--lground) 42%); pointer-events: none; }
+  .love .lfoot button { pointer-events: auto; }
+  .love .lgo { position: relative; width: 100%; padding: 15px 0; border-radius: 999px; font-size: 15px; line-height: 20px; text-align: center; background: var(--link); color: var(--lground); transition: background 0.25s ease, color 0.25s ease, opacity 0.12s ease; }
+  .love .lgo:disabled { background: var(--lrest); color: var(--lsoft); cursor: default; }
+  .love .lgo:not(:disabled):active { opacity: 0.72; }
+  .love.leaving .lgo span { opacity: 0; }
+  .love.leaving .lgo::after { content: ""; position: absolute; inset: 0; margin: auto; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--lground); border-top-color: transparent; animation: spin 0.9s linear infinite; }
+  .love .llater { font-size: 13px; color: var(--lsoft); padding: 14px 24px; margin-bottom: -20px; }
+  #wEnter .love button:focus-visible { outline: 2px solid #F6F4EE; outline-offset: 2px; }
+  @media (min-width: 768px) {
+    .love { --ledge: 12px; --lside: 20px; }
+    #wEnter .love { --ledge: 12px; }
+    .love .lwords { padding-top: 48px; text-align: center; }
+    .love .lwall, .love .lwall > div { gap: 10px; }
+    .love .lgo { max-width: 320px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #wStart, .love .lphoto, .love .lcheck, .love .lgo { transition: none; } .love.leaving .lgo::after { animation: none; opacity: 0.5; } }
   #wEnter .epage.ready { align-items: center; padding-left: 40px; padding-right: 40px; }
   #wEnter .ewelcome { text-align: center; }
   #wEnter .ewelcome .to { font-size: 26px; font-weight: 300; opacity: 0; transition: opacity 0.9s ease; }
@@ -1324,6 +1367,8 @@
 
 <!-- The entrance of someone new: her name, her birthday, whose pieces her feed shows, where she heard of us, the welcome -->
 <div id="wEnter" class="layer" role="dialog" aria-modal="true" hidden></div>
+<!-- Tap what you love, asked once over the feed (SED-1139) -->
+<div id="wStart" class="layer" role="dialog" aria-modal="true" tabindex="-1" hidden></div>
 
 <!-- One piece -->
 <div id="piece" class="layer" role="dialog" aria-modal="true">
@@ -1383,7 +1428,7 @@ const T = words("T", {
   was: (p) => `was ${p}`,
   mostWanted: "Most wanted", markMostWanted: "Mark as most wanted", moreLikeThis: "More like this",
   storeWanted: "Most wanted", newest: "Newest", shopAt: (h) => `Shop ${h}`,
-  madeForAsk: "What would you like to see?", women: "Women", men: "Men", everyone: "Everyone", madeForHint: "Chooses whose pieces the feed shows",
+  madeForAsk: "What would you like to see?", women: "Women", men: "Men", everyone: "Everyone", startTitle: "Tap what you love", startLine: "Three or more. Your feed starts there.", startDone: "See my feed", startLater: "Not now", madeForHint: "Chooses whose pieces the feed shows",
   filter: "Filter", on: "On", budgetEmpty: "Nothing in this price range.", budgetEmptyHint: "Widen the range, or clear the filter.",
 });
 document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = T[el.dataset.t]; });
@@ -2000,8 +2045,14 @@ function riverForHer() {
   const id = meID(), mine = window.Wishes ? window.Wishes.myKeys() : null;
   if (!id) return river.items;
   const fresh = river.items.filter((it) => it.o !== id && !(mine && it.u && mine.has(urlKey(it.u))));
-  if (!forYou.lists || forYou.member !== id) { loadForYou(); return fresh; }
-  return blendForHer(fresh);
+  if (!forYou.lists || forYou.member !== id) { loadForYou(); return withLane(fresh); }
+  return withLane(blendForHer(fresh));
+}
+/// A wall with the lane of what she touched laid in (SED-1139), under the
+/// wall's own rules: nothing of hers, nothing she has, nobody she blocked.
+function withLane(wall) {
+  const id = meID(), mine = window.Wishes ? window.Wishes.myKeys() : null, gone = blockedOwners();
+  return StartPicks.woven(wall, (it) => (!id || it.o !== id) && !gone.includes(it.o) && !(mine && mine.has(urlKey(it.u))));
 }
 
 // For you, mixed as Pinterest mixes a home feed (SED-862, FeedBlend): her
@@ -2010,13 +2061,17 @@ function riverForHer() {
 // (35, 30, 20, 15) through the whole river, one card a product, and never
 // two of a shop or a person in a row. The worker builds her three lists
 // (/feed/for, kept ten minutes); the river is the fourth.
+const soon = (job, ms) => Promise.race([job, new Promise((r) => setTimeout(r, ms))]);
 const forYou = { lists: null, at: 0, member: "", loading: false };
 async function loadForYou() {
   const id = meID();
   if (!id || forYou.loading || (forYou.member === id && Date.now() - forYou.at < 600000)) return;
   forYou.loading = true;
   try {
+    // Her lane travels beside them (SED-1139): the river is dealt once with both.
+    const lane = soon(StartPicks.ready(), 4000);
     const a = await getJSON("/feed/for?member=" + encodeURIComponent(id));
+    await lane;
     for (const [u, who] of a.rewants || []) {
       const k = urlKey(u), pair = k + "|" + who;
       if (river.pairs.has(pair)) continue;
@@ -2087,6 +2142,7 @@ async function riverAnew() {
   river.tailExhausted = false; river.tailBefore = null;
   takeIn(full, false);
   forYou.lists = null;   // her For you sources are asked again with it
+  StartPicks.deal(); StartPicks.ready();
   riverY = 0;
   buildStores();
   if (search.open && search.q) { river.shown = 0; return; }   // her search stays; the river waits under it
@@ -2123,6 +2179,7 @@ function showMoreOfRiver() {
   if (!river.shown) river.dealtFor = riverReader();
   riverWall.add(next, { counts: countOf, quiet: true });
   for (const it of next) river.painted.add(it.id);
+  StartPicks.watch(riverWall.el);
   river.shown += next.length;
   riverState.hidden = true;
   document.getElementById("riverWall").hidden = false;
@@ -2245,6 +2302,7 @@ function showSide() {
   const more = list.slice(side.painted.length);
   riverWall.add(more, { counts: countOf, quiet: true });
   for (const it of more) side.painted.push(it.id);
+  StartPicks.watch(riverWall.el);
   river.dealtFor = riverReader();
   riverState.hidden = true;
   document.getElementById("riverWall").hidden = false;
@@ -2272,9 +2330,11 @@ async function loadSide() {
   // One of the worker's eight orders, drawn when the wall is first read.
   const order = starting ? Math.floor(Math.random() * 8) : side.deal;
   let page = starting ? 0 : side.next, first = starting;
+  const lane = starting ? soon(StartPicks.ready(), 4000) : null;   // beside the first page (SED-1139)
   for (let tries = 0; page != null && tries < 3; tries++) {
     let answer = null;
     try { answer = await getJSON("/feed/side?" + query({ g, page, deal: order, ...budgetQuery() })); } catch (e) { console.log("side wall failed", e); }
+    if (first && answer) await lane;
     if (ask !== side.ask) return;                       // a newer read took over
     if (g !== madeFor || bkey !== budgetKey()) { side.loading = false; return; }   // she changed the word or the budget meanwhile
     if (!answer || !Array.isArray(answer.items)) {
@@ -2295,7 +2355,10 @@ async function loadSide() {
     }
     for (const [id, who] of Object.entries(answer.profiles || {})) if (!river.profiles[id]) river.profiles[id] = who;
     const before = first ? 0 : sideForHer().length;
-    if (first) { side.of = g; side.budget = bkey; side.items = fresh; side.keys = known; side.deal = order; first = false; }
+    if (first) {
+      side.of = g; side.budget = bkey; side.items = fresh.length ? withLane(fresh).filter(inBudget) : fresh; side.keys = known; side.deal = order; first = false;
+      for (const it of side.items) known.add(urlKey(it.u));   // the lane's products never come a second time below
+    }
     else for (const it of fresh) side.items.push(it);
     side.next = Number.isInteger(answer.next) ? answer.next : null;
     if (sideForHer().length > before) {
@@ -2353,6 +2416,9 @@ function setMadeFor(value) {
   side.down = false;
   if (feedBudget.range) resetBudgetTail();
   paintFilter();
+  // Everyone's river has its own lane: at once when this browser holds it,
+  // else when it lands, if she has not gone down the river yet.
+  if (!next) StartPicks.ready().then((late) => { if (late && !madeFor && window.scrollY < 200) riverRefresh(); });
   if (search.open && search.q) runSearch(search.q);
   else {
     if (!document.getElementById("river").hidden) window.scrollTo(0, 0);
@@ -2360,6 +2426,63 @@ function setMadeFor(value) {
   }
   if (madeFor && (side.of !== madeFor || side.budget !== budgetKey() || !side.items.length)) loadSide();
   else if (feedBudget.range && !sideOn() && budgetCount() < PAGE) budgetTail();
+}
+
+// ---------------------------------------------------------------------------
+// Tap what you love, for a member already in (SED-1139): asked once, on
+// whichever of her devices opens the feed first, over a feed at rest with
+// nothing open on it; else the next visit asks. Her answer is kept, told to
+// the worker, and the feed starts from it.
+// ---------------------------------------------------------------------------
+const startAsk = { member: "", due: "", busy: false };
+async function askStartOnce() {
+  const id = meID();
+  if (!id || startAsk.member === id) return;
+  startAsk.member = id;
+  if (await StartPicks.shouldAsk(id, window.Wishes.proof)) { startAsk.due = id; showStart(); }
+}
+const feedAtRest = () => !document.hidden && !document.getElementById("river").hidden && window.scrollY < 8 && !search.open
+  && !pieceOpen && !layers.some((l) => l.isOpen()) && !!riverWall.el.querySelector(".card");
+async function showStart() {
+  if (!startAsk.due || startAsk.busy) return;
+  startAsk.busy = true;
+  const photos = await StartPicks.wallOf(StartPicks.word());
+  await new Promise((r) => setTimeout(r, 1000));
+  startAsk.busy = false;
+  if (!photos || startAsk.due !== meID() || !feedAtRest()) return;
+  startAsk.due = "";
+  const root = document.getElementById("wStart"), page = document.createElement("div");
+  root.textContent = ""; root.appendChild(page); root.hidden = false;
+  root.setAttribute("aria-label", T.startTitle);
+  StartPicks.build(page, { photos, act: T.startDone, done: startFrom, later: () => startFrom([]) });
+  holdPage(true);
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("in")));
+  root.focus({ preventScroll: true });
+}
+let startLeaving = false;
+async function startFrom(marks) {
+  if (startLeaving) return;
+  startLeaving = true;
+  StartPicks.keep(meID(), marks);
+  StartPicks.tell(window.Wishes.proof);
+  if (marks.length) {
+    await soon(StartPicks.ready(), 8000);
+    // The wall is there when the photos leave, never the old one for a second.
+    if (madeFor) {
+      side.down = false; side.items = []; loadSide();
+      for (let i = 0; i < 60 && side.loading; i++) await new Promise((r) => setTimeout(r, 100));
+    } else riverRefresh();
+  }
+  const root = document.getElementById("wStart");
+  root.classList.remove("in");
+  setTimeout(() => { root.hidden = true; root.textContent = ""; holdPage(false); startLeaving = false; }, 320);
+}
+/// She answered at the entrance: the feed behind it is dealt again from
+/// what she touched, before she opens it.
+async function startAtDoor() {
+  await soon(StartPicks.ready(), 8000);
+  if (madeFor) { side.down = false; side.items = []; loadSide(); }
+  if (document.getElementById("river").hidden) river.dealAgain = true; else if (!madeFor) riverRefresh();
 }
 
 // ---------------------------------------------------------------------------
@@ -3016,6 +3139,7 @@ document.addEventListener("keydown", (e) => {
   const z = (l) => Number(getComputedStyle(l.root).zIndex) || 0;
   open.reduce((top, l) => (z(l) > z(top) ? l : top)).close();
 });
+layer(document.getElementById("wStart"), document.getElementById("wStart"), { isOpen: () => !document.getElementById("wStart").hidden, close: () => startFrom([]), escape: true });
 let holds = 0, heldAt = 0;
 function holdPage(on) {
   if (on) {
@@ -3285,6 +3409,7 @@ function show(section, animate) {
   for (const id of ["river", "store", "wishes", "friends", "follows", "activity"]) document.getElementById(id).hidden = id !== section;
   markTab(section === "wishes" || section === "follows" ? "tabWishes" : section === "friends" ? "tabFriends" : "tabFeed");
   if (section === "river" && river.dealAgain) { riverY = 0; riverRefresh(); }
+  if (section === "river") showStart();
   if (section !== "river") window.scrollTo(0, 0);
   else if (!onRiver) window.scrollTo(0, riverY);
   if (arriving) { arriving.cancel(); arriving = null; }
@@ -3447,6 +3572,7 @@ function openDeepLink() {
   const st = { store: u.searchParams.get("store") || "", name: "", tab: u.searchParams.get("tab") || "", u: u.searchParams.get("u") || "", list: u.searchParams.get("list") || "" };
   history.replaceState(st, "", u);
   render(st);
+  StartPicks.ready();   // her lane, when this browser holds it
   loadRiver();
   if (madeFor) loadSide();
 })();
@@ -3473,7 +3599,7 @@ REGULAR.addEventListener("change", () => {
 </script>
 <script src="/feed/account.js?v=16"></script>
 <script src="/feed/order.js?v=1"></script>
-<script src="/feed/wishes.js?v=62"></script>
+<script src="/feed/wishes.js?v=63"></script>
 <script src="/feed/friends.js?v=28"></script>
 </body>
 </html>

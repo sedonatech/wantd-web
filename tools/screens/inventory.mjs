@@ -22,7 +22,7 @@ export const BLOCKS = [
   { call: 'el("select"', name: "select", kind: "menu", bare: true },
 ];
 /// The kind of what a root in the markup shows (a .layer, a .pop, a dialog).
-const ROOT_KIND = { wSheet: "sheet", wAlert: "dialog", wEnter: "overlay", piece: "overlay", wMenuBox: "menu" };
+const ROOT_KIND = { wSheet: "sheet", wAlert: "dialog", wEnter: "overlay", wStart: "overlay", piece: "overlay", wMenuBox: "menu" };
 export const FILES = ["feed/index.html", "feed/wishes.js", "feed/friends.js", "feed/account.js", "feed/carousel.js", "feed/santa.js", "feed/legal.js"];
 
 const NAMED = [

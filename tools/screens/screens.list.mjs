@@ -32,7 +32,10 @@ const menu = async (h) => { await h.click("#wMenu"); await h.wait("#wMenuBox:not
 const ENTRANCE = "/feed/?tab=wishes&preview=enter";
 const throughName = async (h) => { await h.wait(ENTER); await h.fill("#wEnter .epage.in .efield input", "Claire"); await h.click("#wEnter .epage.in .ebar.ready"); await h.waitGone("#wEnter .epage.out"); };
 const throughBirthday = async (h) => { await throughName(h); await h.click("#wEnter .epage.in .equiet"); await h.waitGone("#wEnter .epage.out"); };
-const throughMadeFor = async (h) => { await throughBirthday(h); await h.click("#wEnter .epage.in .eheard button"); await h.click("#wEnter .epage.in .ebar.ready"); await h.waitGone("#wEnter .epage.out"); };
+const toLove = async (h) => { await throughBirthday(h); await h.click("#wEnter .epage.in .eheard button"); await h.click("#wEnter .epage.in .ebar.ready"); await h.wait("#wEnter .epage.love.in"); await h.waitGone("#wEnter .epage.out"); };
+/// The photos she touches, by their place on the first row and the second.
+const touch = (root, ...at) => async (h) => { for (const [c, r] of at) await h.click(`${root} .lwall > div:nth-child(${c}) .lphoto:nth-child(${r})`); };
+const throughMadeFor = async (h) => { await toLove(h); await touch("#wEnter", [1, 1], [2, 1], [3, 2])(h); await h.click("#wEnter .lgo:not(:disabled)"); await h.wait("#wEnter .epage.in:not(.love)"); await h.waitGone("#wEnter .epage.out"); };
 
 /// The presentation sites no screen photographs, and why.
 const NATIVE = "A native select menu: the operating system draws its list outside the page, so no page screenshot can show it (its closed control is in the pictures of its screen).";
@@ -162,6 +165,10 @@ export const SCREENS = [
   { screen: "entrance-name", title: "Entrance: your name", kind: "overlay", start: ENTRANCE, sites: ["wishes.js#nameScreen", "wishes.js#(top level)"], roots: ["wEnter"], target: ENTER },
   { screen: "entrance-birthday", title: "Entrance: your birthday", kind: "overlay", start: ENTRANCE, sites: ["wishes.js#birthdayScreen"], open: throughName, target: ENTER },
   { screen: "entrance-made-for", title: "Entrance: whose pieces", kind: "overlay", start: ENTRANCE, sites: ["wishes.js#madeForScreen"], open: throughBirthday, target: ENTER },
+  { screen: "entrance-love", title: "Entrance: tap what you love, nothing touched", kind: "overlay", start: ENTRANCE, sites: ["wishes.js#loveScreen"], open: toLove, target: "#wEnter .epage.love.in" },
+  { screen: "entrance-love-picked", title: "Entrance: tap what you love, four touched", kind: "overlay", start: ENTRANCE, open: async (h) => { await toLove(h); await touch("#wEnter", [1, 1], [2, 1], [3, 2], [1, 3])(h); }, target: "#wEnter .lgo:not(:disabled)" },
+  { screen: "feed-love", title: "Feed: tap what you love, asked once", kind: "overlay", fixtures: { start: true }, start: "/feed/", ready: "#riverWall .card", roots: ["wStart"],
+    open: async (h) => { await h.wait("#wStart.in"); await touch("#wStart", [1, 1], [3, 1], [2, 2])(h); }, target: "#wStart .lgo:not(:disabled)" },
   { screen: "entrance-heard", title: "Entrance: how did you hear about us", kind: "overlay", start: ENTRANCE, sites: ["wishes.js#heardScreen"], open: throughMadeFor, target: ENTER },
   { screen: "entrance-welcome", title: "Entrance: welcome", kind: "overlay", start: ENTRANCE, sites: ["wishes.js#readyScreen"],
     open: async (h) => { await throughMadeFor(h); await h.click("#wEnter .epage.in .eheard button"); await h.click("#wEnter .epage.in .ebar.ready"); await h.wait("#wEnter .epage.ready.a3"); }, target: ENTER, settleMs: 1800 },

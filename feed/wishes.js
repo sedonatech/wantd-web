@@ -387,7 +387,7 @@ async function load() {
   // Someone new is walked in first; so is one who left the entrance half way
   // (the app's hasOnboarded), once her profile could be read again.
   if (me.loaded && !DEMO && (me.newcomer || (entering() && me.profile && me.profile.h))) openEntrance();
-  else askNextShare();
+  else { askNextShare(); if (me.loaded && !DEMO && window.askStartOnce) window.askStartOnce(); }
   if (me.loaded && !DEMO && !me.newcomer) { followProfileMoney(); followProfileSide(); }
 }
 
@@ -3697,7 +3697,8 @@ function madeForScreen() {
     const next = cardBar(W.cont, () => {
       if (choice === null) return;
       if (!entry.preview) setMadeFor(choice);
-      heardScreen();
+      next.ready(false); next.classList.add("ready");
+      loveScreen(choice);
     });
     for (const [value, key] of MADE_FOR) {
       const b = el("button", null, T[key]); b.type = "button";
@@ -3705,6 +3706,7 @@ function madeForScreen() {
         choice = value;
         for (const x of list.children) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); }
         next.ready(true);
+        StartPicks.wallOf(value || "e");   // the next page's photos, ahead of her
       });
       list.appendChild(b);
     }
@@ -3712,6 +3714,20 @@ function madeForScreen() {
     page.appendChild(cardSpace(true));
     page.appendChild(setIn(next, 0.32));
   });
+}
+
+/// What she loves (SED-1139, Agathe 25/12/2026: "Oui, piste 1"): three photos
+/// or more of real pieces, right after whose pieces she wants to see. Without
+/// the photos (no network, the worker down) the page is passed, and the feed
+/// asks her another day, as a member already in.
+async function loveScreen(side) {
+  const photos = await Promise.race([StartPicks.wallOf(side || "e"), new Promise((r) => setTimeout(r, 4000))]);
+  if (!entry.open) return;
+  if (!photos) { heardScreen(); return; }
+  enterPage((page) => StartPicks.build(page, { photos, act: W.cont, done: (marks) => {
+    if (!entry.preview) { StartPicks.keep(me.id, marks); StartPicks.tell(ratingProof); window.startAtDoor(); }
+    heardScreen();
+  } }), "love");
 }
 
 function heardScreen() {
@@ -3805,7 +3821,8 @@ function signedIn(identity) {
   me.loaded = false; me.items = []; me.lists = []; me.listOrder = []; me.extras = {}; me.profile = null; me.pending = []; me.words = new Map(); me.asking = false; me.newcomer = false; me.santa = []; me.pledges = []; followed = { me: "", people: null }; saidYes.clear(); listSaidAt.clear();
   me.fromSnapshot = false;
   if (me.id) restoreSnapshot();
-  else if (was) { dropSnapshots(); forgetChatHere(); }   // she signed out: nothing of hers stays here
+  else if (was) { dropSnapshots(); forgetChatHere(); }
+  if (was && was !== me.id) StartPicks.forget();   // she signed out: nothing of hers stays here
   if (!entry.preview) closeEntrance();
   paint();
   paintChatMark();
@@ -4127,6 +4144,10 @@ window.Wishes = {
   isMine: (it) => !!me.id && it.o === me.id && !DEMO,
   setMostWanted,
   findMine: (id) => me.items.find((it) => it.id === id) || null,
+  /// The links of her latest pieces, for the lane of her feed (SED-1139),
+  /// and what the worker knows her by.
+  latestLinks: (n) => (me.loaded ? me.items.filter((it) => it.u).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, n).map((it) => it.u) : null),
+  proof: ratingProof,
   myHandle: () => (me.id && me.profile && me.profile.h) || "",
   /// The products she already has, by their link: the river leaves them out.
   myKeys: () => (me.loaded ? new Set(me.items.filter((it) => it.u).map((it) => urlKey(it.u))) : null),

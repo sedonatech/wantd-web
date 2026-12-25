@@ -94,6 +94,8 @@ function feed() {
   const profiles = {}; for (const o of FEED_OWNERS) profiles[o] = { h: PEOPLE[o].h, n: PEOPLE[o].n };
   return { v: 2, items, profiles };
 }
+/// Thirty photos to touch, each with the worker's mark.
+const startWall = () => [0, 1, 2, 3].flatMap((k) => indexItems(LOU, "S" + k + "-", 8)).slice(0, 30).map((it, i) => Object.assign(it, { mk: String(i).padStart(20, "0"), ar: [1.25, 1, 1.4, 0.9][i % 4] }));
 /// A friend's page through the bridge: her lists and her pieces.
 function visitPage(o) {
   const lists = [{ id: "2B2B2B2B-0000-4000-8000-00000000000" + o.slice(4, 5), name: "Wishlist", isMain: true, isPrivate: false, memberIDs: [], creatorID: o, createdAt: NOW - 90 * D }];
@@ -108,7 +110,7 @@ function visitPage(o) {
 }
 
 /// The answer to one call of the page, or null for "not known here".
-export function answer(method, url, { chat = "conversation", pledge = true, shared = false, newcomer = false, santa = false, kept = false, note = false } = {}, body = null) {
+export function answer(method, url, { chat = "conversation", pledge = true, shared = false, newcomer = false, santa = false, kept = false, note = false, start = false } = {}, body = null) {
   const u = new URL(url);
   const p = u.pathname, q = u.searchParams;
   // ---- The worker (/__api).
@@ -121,6 +123,10 @@ export function answer(method, url, { chat = "conversation", pledge = true, shar
       if (r === "/feed/side") return { items: f.items.slice(0, 24), next: null };
       return { items: f.items.slice(0, 24), profiles: f.profiles, next: null };
     }
+    // Tap what you love (start.js): the photos, her lane, her answer.
+    if (r === "/feed/start") return { items: startWall(), profiles: {} };
+    if (r === "/feed/start/lane") return { items: indexItems(INES, "LANE-", 8), profiles: { [INES]: { h: PEOPLE[INES].h, n: PEOPLE[INES].n } } };
+    if (r === "/feed/start/picks") return body && body.picks ? { ok: true } : start ? { done: false, picks: [] } : { done: true, picks: [] };
     // The Secret Santa (wishes.js santaPost): who she spoils, the guests' links.
     if (r === "/santa-mine") return { target: MILA, round: 1, name: "Christmas 2026", budget: 30, currency: "GBP", eventDate: NOW + 8 * D, drawnBy: santa === "invited" ? JONAS : ME, count: 5 };
     if (r === "/santa-links") return { links: [{ name: "Marie", url: "https://wantd.sedonatech.uk/?santa=1a&t=2b" }] };
