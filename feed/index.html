@@ -1785,7 +1785,11 @@ const river = {
   pairs: new Set(),     // "product key|member": a want already counted
   tailExhausted: false,
   tailLoading: false,
+  tailBefore: null,     // where the next page of the base starts (ms), past what her rules left out
   fullLoaded: false,
+  painted: new Set(),   // the ids of the cards on the wall
+  dealtFor: "",         // the member whose list the wall was dealt by; "" for a visitor, or before her list was read
+  dealAgain: false,     // it was dealt by another list than hers, out of sight: dealt again when she opens it
 };
 // Her budget (SED-1086, Agathe 13 Dec 2026: "filter price in feed same as in
 // wishlist"): the very sheet of her list, in her own money, `hi` Infinity
@@ -1843,8 +1847,7 @@ function dropBlocked() {
   if (sideOn() && !(search.open && search.q)) showSide();
   if (river.items.length + store.items.length + search.results.length === before) return;
   if (search.open && search.q) { riverWall.reset(); riverWall.add(search.results.filter(searchShows), { counts: countOf, quiet: true }); }
-  else if (madeFor || feedBudget.range) { if (!sideOn()) redrawRiver(); }
-  else { riverWall.reset(); const n = river.shown; river.shown = 0; riverWall.add(river.items.slice(0, n), { counts: countOf, quiet: true }); river.shown = n; }
+  else if (!sideOn()) redrawRiver();   // by her rules: never her own pieces, nor what she has (SED-1138)
   if (store.host) { storeWall.reset(); storeWall.add(store.items, {}); }
 }
 window.wantdBlocks = { list: blockedOwners, add: blockOwner, drop: dropBlocked };
@@ -2093,7 +2096,7 @@ async function riverAnew() {
   river.anew = false;
   if (!full) return;   // the river she has stays
   river.items = []; river.keys = new Set(); river.counts = new Map(); river.pairs = new Set();
-  river.tailExhausted = false;
+  river.tailExhausted = false; river.tailBefore = null;
   takeIn(full, false);
   forYou.lists = null;   // her For you sources are asked again with it
   riverY = 0;
@@ -2104,10 +2107,15 @@ async function riverAnew() {
   if (madeFor) { side.items = []; loadSide(); return; }
   showRiver();
 }
+/// Whose list the river can be dealt by now.
+const riverReader = () => { const id = meID(); return id && window.Wishes && window.Wishes.myKeys() ? id : ""; };
 /// Her pieces came in, or she signed in or out: the river is dealt again.
+/// Out of sight it waits for her to open it, and only when it was dealt
+/// before her list was known (SED-1138): a river dealt by her list never
+/// moves while she is on another tab (SED-1104).
 function riverRefresh() {
   if (search.open && search.q) return;
-  if (document.getElementById("river").hidden) { river.dealAgain = true; return; }
+  if (document.getElementById("river").hidden) { river.dealAgain = river.dealtFor !== riverReader(); return; }
   // Her side's wall keeps its cards and drops what is no longer hers to see.
   if (sideOn()) { river.dealAgain = false; showSide(); return; }
   riverWall.reset(); river.shown = 0; river.dealAgain = false;
@@ -2118,24 +2126,39 @@ function showMoreOfRiver() {
   // could not be read, the river hides the other side's pieces (below).
   if (sideOn()) return showSide();
   const hers = feedBudget.range ? budgetRiver() : madeFor ? riverForHer().filter(madeForShows) : riverForHer();
-  const next = hers.slice(river.shown, river.shown + PAGE);
+  // The cards not on the wall yet, not the ones after a position: a piece
+  // she adds leaves `hers`, a page of the base mixes in, and a position
+  // would skip a card or show one twice (SED-1138).
+  if (!river.shown) river.painted.clear();
+  const next = hers.filter((it) => !river.painted.has(it.id)).slice(0, PAGE);
   if (!next.length) { if (feedBudget.range && !river.shown) budgetState(feedBudget.loading); return false; }
+  if (!river.shown) river.dealtFor = riverReader();
   riverWall.add(next, { counts: countOf, quiet: true });
+  for (const it of next) river.painted.add(it.id);
   river.shown += next.length;
   riverState.hidden = true;
   document.getElementById("riverWall").hidden = false;
   return true;
 }
+/// One more page of the base under the river. A page made only of pieces
+/// she already has shows nothing: the next is asked at once, up to ten in a
+/// row (FeedView.loadTail, SED-1138), or the river would stop there.
 async function riverTail() {
   if (feedBudget.range) return budgetTail();   // under her budget, the worker's pages inside it
   if (river.tailLoading || river.tailExhausted || !river.fullLoaded) return;
   river.tailLoading = true;
   try {
-    const before = Math.min(...river.items.map((i) => i.at || Date.now()));
-    const page = await getJSON(`/more?before=${before}&limit=${PAGE}`);
-    const added = takeIn({ items: page.items }, false);
-    if ((page.items || []).length < PAGE) river.tailExhausted = true;
-    if (added.length) showMoreOfRiver();
+    let before = river.tailBefore;
+    if (before == null) before = Math.min(...river.items.map((i) => i.at || Date.now()));
+    for (let pages = 0; pages < 10 && !river.tailExhausted; pages++) {
+      const page = await getJSON(`/more?before=${before}&limit=${PAGE}`);
+      const got = page.items || [], ats = got.map((i) => i.at).filter((v) => typeof v === "number" && isFinite(v));
+      if (got.length < PAGE || !ats.length) river.tailExhausted = true;
+      else before = river.tailBefore = Math.min(...ats);
+      const added = takeIn({ items: got }, false);
+      if (feedBudget.range || sideOn() || (search.open && search.q)) break;   // she is on another wall by now
+      if (added.length && showMoreOfRiver()) break;
+    }
   } catch (e) { console.log("tail failed", e); }
   river.tailLoading = false;
 }
@@ -2234,6 +2257,7 @@ function showSide() {
   const more = list.slice(side.painted.length);
   riverWall.add(more, { counts: countOf, quiet: true });
   for (const it of more) side.painted.push(it.id);
+  river.dealtFor = riverReader();
   riverState.hidden = true;
   document.getElementById("riverWall").hidden = false;
   return true;
@@ -2797,6 +2821,10 @@ qInput.addEventListener("input", () => {
   search.timer = setTimeout(() => { if (q !== search.q) { search.q = q; runSearch(q); } }, 280);
 });
 qInput.addEventListener("keydown", (e) => { if (e.key === "Escape") setSearchOpen(false); });
+/// Going down the results she is done typing: the keyboard leaves for good.
+/// The cursor stayed in the field at the top, and a card or a sheet closing
+/// gave it back, keyboard and page with it (SED-1140, as on the iPhone).
+document.addEventListener("touchmove", () => { if (document.activeElement === qInput) qInput.blur(); }, { passive: true });
 document.getElementById("clearQ").addEventListener("click", () => { qInput.value = ""; qInput.dispatchEvent(new Event("input")); qInput.focus(); });
 document.getElementById("searchToggle").addEventListener("click", () => setSearchOpen(!search.open));
 
@@ -3109,6 +3137,7 @@ function openPiece(it, fromHistory, fromLink) {
   // (Agathe, 12/12/2026: "ça appartient seulement au cercle").
   const inRiver = !fromLink && !want.tab;
   pieceOpen = it;
+  if (document.activeElement === qInput) qInput.blur();   // never handed back: the keyboard would come with it
   lastFocus = document.activeElement;
   const hero = document.getElementById("pieceHero"); hero.innerHTML = "";
   if (hasPhoto(it)) {
@@ -3267,6 +3296,7 @@ function show(section, animate) {
   if (onRiver && section !== "river") riverY = window.scrollY;
   for (const id of ["river", "store", "wishes", "friends", "follows", "activity"]) document.getElementById(id).hidden = id !== section;
   markTab(section === "wishes" || section === "follows" ? "tabWishes" : section === "friends" ? "tabFriends" : "tabFeed");
+  if (section === "river" && river.dealAgain) { riverY = 0; riverRefresh(); }
   if (section !== "river") window.scrollTo(0, 0);
   else if (!onRiver) window.scrollTo(0, riverY);
   if (arriving) { arriving.cancel(); arriving = null; }
@@ -3452,8 +3482,7 @@ io.observe(document.getElementById("storeMore"));
 REGULAR.addEventListener("change", () => {
   if (search.open && search.q) { riverWall.reset(); riverWall.add(search.results.filter(searchShows), { counts: countOf, quiet: true }); }
   else if (sideOn()) { riverWall.reset(); showSide(); }
-  else if (madeFor || feedBudget.range) redrawRiver();
-  else { riverWall.reset(); const n = river.shown; river.shown = 0; riverWall.add(river.items.slice(0, n), { counts: countOf, quiet: true }); river.shown = n; }
+  else redrawRiver();
   if (store.host) { storeWall.reset(); storeWall.add(store.items, {}); }
   if (like.item) { likeWall.reset(); likeWall.add(like.items, { counts: countOf, quiet: true }); }
 });
