@@ -2785,6 +2785,10 @@ qInput.addEventListener("input", () => {
   search.timer = setTimeout(() => { if (q !== search.q) { search.q = q; runSearch(q); } }, 280);
 });
 qInput.addEventListener("keydown", (e) => { if (e.key === "Escape") setSearchOpen(false); });
+/// Going down the results she is done typing: the keyboard leaves for good.
+/// The cursor stayed in the field at the top, and a card or a sheet closing
+/// gave it back, keyboard and page with it (SED-1140, as on the iPhone).
+document.addEventListener("touchmove", () => { if (document.activeElement === qInput) qInput.blur(); }, { passive: true });
 document.getElementById("clearQ").addEventListener("click", () => { qInput.value = ""; qInput.dispatchEvent(new Event("input")); qInput.focus(); });
 document.getElementById("searchToggle").addEventListener("click", () => setSearchOpen(!search.open));
 
@@ -3097,6 +3101,7 @@ function openPiece(it, fromHistory, fromLink) {
   // (Agathe, 12/12/2026: "ça appartient seulement au cercle").
   const inRiver = !fromLink && !want.tab;
   pieceOpen = it;
+  if (document.activeElement === qInput) qInput.blur();   // never handed back: the keyboard would come with it
   lastFocus = document.activeElement;
   const hero = document.getElementById("pieceHero"); hero.innerHTML = "";
   if (hasPhoto(it)) {
