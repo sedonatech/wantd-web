@@ -2225,6 +2225,9 @@ function openListsSheet(it) {
     const box = el("div", "wlistsel"); const row = el("div", "wchips"); box.appendChild(row); panel.appendChild(box);
     const err = el("div", "wnote"); panel.appendChild(err);
     let busy = false;
+    // Filed in a list, it leaves the main: the main is only where a piece
+    // lives when no other list holds it (SED-1143, as in the apps).
+    const offMain = (l) => (l || []).filter((id) => !me.lists.some((x) => x.id === id && x.isMain));
     const write = async (ids) => {
       const main = me.lists.find((l) => l.isMain && l.creatorID === me.id);
       if (!ids.length && main) ids = [main.id];
@@ -2248,7 +2251,7 @@ function openListsSheet(it) {
         b.appendChild(el("span", null, l.name));
         b.addEventListener("click", async () => {
           if (busy) return; busy = true; err.textContent = "";
-          const ids = on ? (it.l || []).filter((id) => id !== l.id) : (it.l || []).concat([l.id]);
+          const ids = on ? (it.l || []).filter((id) => id !== l.id) : offMain(it.l).concat([l.id]);
           try { await write(ids); } catch (e) { err.textContent = String(e && (e.message || e)); }
           busy = false; draw();
         });
@@ -2256,7 +2259,7 @@ function openListsSheet(it) {
       });
       if (lists.length) row.appendChild(el("span", "wdot", "·"));
       const nb = el("button", "wchip soft", W.newList); nb.type = "button";
-      nb.addEventListener("click", () => newListInline(box, async (created) => { await write((it.l || []).concat([created.id])).catch((e) => { err.textContent = String(e && (e.message || e)); }); draw(); }));
+      nb.addEventListener("click", () => newListInline(box, async (created) => { await write(offMain(it.l).concat([created.id])).catch((e) => { err.textContent = String(e && (e.message || e)); }); draw(); }));
       row.appendChild(nb);
     };
     draw();
