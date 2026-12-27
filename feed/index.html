@@ -42,7 +42,7 @@
   var asked = /[?&]lang=([A-Za-z-]+)/.exec(location.search);
   if (asked && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && (asked[1] === "en" || known.indexOf(asked[1]) >= 0)) pick = asked[1];
   window.WANTD_LANG = pick;
-  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=27"><\/script>');
+  if (pick !== "en") document.write('<script src="/feed/words/' + pick + '.js?v=28"><\/script>');
 })();
 </script>
 <script src="/feed/ck.js?v=1"></script>
@@ -500,6 +500,10 @@
     font-size: 13px; font-weight: 400; text-decoration: none;
   }
   .cartel .body .shop:active { opacity: 0.85; }
+  /* A friend's wish with no shop (SED-1116): the bar reserves it; soft once
+     it is reserved, by her (tap to undo) or by someone else (still). */
+  .cartel .body .shop.soft { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+  .cartel .body .shop:disabled { cursor: default; opacity: 1; }
   /* The app has no close button: the scrim and Escape close the cartel. One
      stays for the keyboard and the screen reader, out of sight until focused. */
   /* The way out of every screen, as in the apps (SED-1100, Agathe 16 Dec
@@ -761,6 +765,14 @@
   .wcap input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 15px; color: var(--ink); padding: 12px 0; }
   .wcap input::placeholder { color: var(--ink-soft); opacity: 0.8; }
   .wcap input:focus { outline: none; }
+  /* Write a wish (SED-1116): a row in the capsules' own dress, its words as soft as a placeholder. */
+  .wcap.wwish { width: 100%; min-height: 44px; padding: 12px 14px; font-size: 15px; color: var(--ink-soft); text-align: start; }
+  .wfading { transition: opacity 0.15s ease-in-out; }
+  .wfading.out { opacity: 0; }
+  .wphoto.empty { min-height: 220px; }
+  .wphotoadd { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 220px; color: var(--ink); font-size: 13px; font-weight: 300; }
+  .wphotoadd svg { width: 26px; height: 22px; stroke: var(--ink-soft); stroke-width: 0.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .wphotoadd u { text-underline-offset: 2px; }
   .wbody { margin-top: 12px; }
   .wreading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 28px 0; font-size: 13px; font-weight: 300; color: var(--ink-soft); }
   .wreading .spin { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--ink); border-top-color: transparent; animation: spin 0.9s linear infinite; display: inline-block; }
@@ -1856,6 +1868,9 @@ function card(it, opts) {
     const pr = document.createElement("span"); pr.className = "price num"; pr.textContent = p; pr._item = it;
     pricePieces(row, it, pr); text.appendChild(row);
   }
+  // A wish with no shop and no price (SED-1116): nothing to check, the
+  // price's line stays, empty.
+  else if (!it.u) { const blank = document.createElement("div"); blank.className = "tocheck"; blank.textContent = "\u00a0"; blank.setAttribute("aria-hidden", "true"); text.appendChild(blank); }
   else if (o.own) { const tc = document.createElement("div"); tc.className = "tocheck"; tc.textContent = T.toCheck; text.appendChild(tc); }
   if (o.owner && !o.quiet) {
     const who = o.owner(it);
@@ -3459,6 +3474,8 @@ async function likeMore() {
   const me = meID(), blocked = new Set(blockedOwners());
   const fresh = [];
   for (const c of answer.items) {
+    // A wish with no shop link never stands among the feed's pieces (SED-1116).
+    if (!c.u) continue;
     if (c.o && (c.o === me || blocked.has(c.o))) continue;
     if (window.Wishes && window.Wishes.isMine && window.Wishes.isMine(c)) continue;
     const k = c.u || c.id;
@@ -3846,7 +3863,7 @@ REGULAR.addEventListener("change", () => {
 </script>
 <script src="/feed/account.js?v=16"></script>
 <script src="/feed/order.js?v=1"></script>
-<script src="/feed/wishes.js?v=65"></script>
-<script src="/feed/friends.js?v=29"></script>
+<script src="/feed/wishes.js?v=66"></script>
+<script src="/feed/friends.js?v=30"></script>
 </body>
 </html>

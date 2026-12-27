@@ -133,6 +133,15 @@ export const SCREENS = [
   { screen: "shared-list-ask", title: "A list shared with her: Yes or No", kind: "dialog", fixtures: { shared: true }, start: "/feed/?tab=wishes", ready: "#wWall .card", sites: ["wishes.js#askNextShare"], target: ALERT },
 
   // ---- Sheets over her own piece.
+  // A wish written by hand, with no shop link (SED-1116).
+  { screen: "wishlist-free-wish", title: "Wishlist, a wish with no shop and no price first", kind: "page", fixtures: { freeWish: true }, start: "/feed/?tab=wishes", ready: '#wWall .card[data-id="ME-W1"]' },
+  { screen: "add-free-wish", title: "Add a want: write a wish", kind: "sheet", start: "/feed/?tab=wishes", ready: "#wWall .card",
+    open: async (h) => { await h.click("#wAdd"); await h.wait(SHEET); await h.click("#wSheetPanel .wwish"); await h.wait("#wSheetPanel .wphotoadd"); await h.page.waitForTimeout(500); }, target: SHEET },
+  { screen: "edit-free-wish", title: "Edit a wish with no shop", kind: "sheet", fixtures: { freeWish: true }, start: "/feed/?tab=wishes", ready: '#wWall .card[data-id="ME-W1"]',
+    open: async (h) => { await h.click('#wWall .card[data-id="ME-W1"] .photo'); await h.wait(PIECE); await h.click("#pieceBody .acts > .wline:nth-of-type(1)"); }, target: SHEET },
+  { screen: "piece-free-wish", title: "A friend's wish with no shop: Reserve this gift", kind: "overlay", fixtures: { freeWish: true }, start: visit, ready: "#vWall .card", open: async (h) => { await h.click('#vWall .card[data-id="V0001-W1"] .photo'); await h.wait(PIECE); }, target: PIECE },
+  { screen: "piece-free-wish-mine", title: "A friend's wish with no shop, reserved by her, with a price (group gift)", kind: "overlay", fixtures: { freeWish: true }, start: visit, ready: "#vWall .card", open: async (h) => { await h.click('#vWall .card[data-id="V0001-W2"] .photo'); await h.wait(PIECE); }, target: PIECE },
+  { screen: "piece-free-wish-taken", title: "A friend's wish with no shop, reserved by someone else", kind: "overlay", fixtures: { freeWish: true }, start: visit, ready: "#vWall .card", open: async (h) => { await h.click('#vWall .card[data-id="V0001-W3"] .photo'); await h.wait(PIECE); }, target: PIECE },
   { screen: "edit-want", title: "Edit want", kind: "sheet", start: "/feed/?tab=wishes", ready: "#wWall .card", sites: ["wishes.js#openEditSheet"], open: ownLine(1), target: SHEET },
   { screen: "edit-want-crop", title: "Crop a photo", kind: "sheet", start: "/feed/?tab=wishes", ready: "#wWall .card",
     open: async (h) => { await ownLine(1)(h); await h.wait(SHEET); await h.click("#wSheetPanel .wphotoacts > .wline >> nth=-1"); await h.wait("#wSheetPanel .wcropframe"); }, target: SHEET },

@@ -51,15 +51,19 @@ const PIECES = [
 ];
 const LIST_MAIN = "1A1A1A1A-0000-4000-8000-000000000001", LIST_HOME = "1A1A1A1A-0000-4000-8000-000000000002", LIST_BDAY = "1A1A1A1A-0000-4000-8000-000000000003";
 
+/// A wish written by hand (SED-1116): no link, her own photo, no price.
+const myWish = () => ({ id: "ME-W1", name: "A weekend in Kyoto", urlString: "", ownPhoto: true, imageAssetURL: img("me-w1"), imageCandidateURLs: [],
+  addedAt: NOW - D, listIDs: [LIST_MAIN], ownerID: ME, sortIndex: -1, status: "available", personalNote: "Early April, for the cherry blossom", alsoWantedBy: [] });
 /// Her wants, as the bridge sends them (account.js itemOf reads these names).
-function myItems() {
-  return PIECES.map(([id, name, brand, store, amount, cur, host], i) => ({
+/// `wish`: her wish with no link stands first (fixtures option freeWish).
+function myItems(wish = false) {
+  return (wish ? [myWish()] : []).concat(PIECES.map(([id, name, brand, store, amount, cur, host], i) => ({
     id: "ME-" + id, name, brand, store, priceAmount: amount, priceCurrency: cur, priceText: undefined,
     urlString: `https://${host}/p/${id.toLowerCase()}`, imageURLString: img("me-" + id), imageCandidateURLs: [],
     addedAt: NOW - (i + 1) * 3 * D, listIDs: i % 3 === 1 ? [LIST_MAIN, LIST_HOME] : i % 3 === 2 ? [LIST_MAIN, LIST_BDAY] : [LIST_MAIN],
     ownerID: ME, sortIndex: i, status: "available", personalNote: i === 0 ? "Size M, the camel one" : undefined, mostWanted: i === 1,
     alsoWantedBy: [],
-  }));
+  })));
 }
 function myLists() {
   return [
@@ -97,7 +101,7 @@ function feed() {
 /// Thirty photos to touch, each with the worker's mark.
 const startWall = () => [0, 1, 2, 3].flatMap((k) => indexItems(LOU, "S" + k + "-", 8)).slice(0, 30).map((it, i) => Object.assign(it, { mk: String(i).padStart(20, "0"), ar: [1.25, 1, 1.4, 0.9][i % 4] }));
 /// A friend's page through the bridge: her lists and her pieces.
-function visitPage(o) {
+function visitPage(o, wish = false) {
   const lists = [{ id: "2B2B2B2B-0000-4000-8000-00000000000" + o.slice(4, 5), name: "Wishlist", isMain: true, isPrivate: false, memberIDs: [], creatorID: o, createdAt: NOW - 90 * D }];
   const items = PIECES.slice(0, 6).map(([id, name, brand, store, amount, cur, host], i) => ({
     id: "V" + o.slice(1, 5) + "-" + id, name, brand, store, priceAmount: amount, priceCurrency: cur,
@@ -106,11 +110,17 @@ function visitPage(o) {
     imageURLString: img("v-" + id), imageCandidateURLs: [], addedAt: NOW - (i + 2) * D, listIDs: [lists[0].id], ownerID: o, sortIndex: i,
     status: i === 1 || i === 3 ? "reserved" : "available", reservedByMe: i === 3 || undefined, reservedNote: i === 3 ? "Happy birthday!" : undefined, groupGift: i === 2 ? { targetAmount: amount, currencyCode: cur, contributions: [{ name: "Jonas", amount: 40 }] } : undefined,
   }));
+  // Her wishes with no link (SED-1116): W1 free and with no price, W2 with
+  // a price and reserved by Claire, W3 reserved by someone else.
+  if (wish) items.push(
+    { id: "V" + o.slice(1, 5) + "-W1", name: "A fine-line tattoo", urlString: "", ownPhoto: true, imageAssetURL: img("v-w1"), imageCandidateURLs: [], addedAt: NOW - 9 * D, listIDs: [lists[0].id], ownerID: o, sortIndex: 6, status: "available" },
+    { id: "V" + o.slice(1, 5) + "-W2", name: "A weekend in Kyoto", urlString: "", priceAmount: 900, priceCurrency: "GBP", ownPhoto: true, imageAssetURL: img("v-w2"), imageCandidateURLs: [], addedAt: NOW - 10 * D, listIDs: [lists[0].id], ownerID: o, sortIndex: 7, status: "reserved", reservedByMe: true },
+    { id: "V" + o.slice(1, 5) + "-W3", name: "A massage", urlString: "", ownPhoto: true, imageAssetURL: img("v-w3"), imageCandidateURLs: [], addedAt: NOW - 11 * D, listIDs: [lists[0].id], ownerID: o, sortIndex: 8, status: "reserved" });
   return { profile: rawProfile(o), lists, items };
 }
 
 /// The answer to one call of the page, or null for "not known here".
-export function answer(method, url, { chat = "conversation", pledge = true, shared = false, newcomer = false, santa = false, kept = false, note = false, start = false } = {}, body = null) {
+export function answer(method, url, { chat = "conversation", pledge = true, shared = false, newcomer = false, santa = false, kept = false, note = false, start = false, freeWish = false } = {}, body = null) {
   const u = new URL(url);
   const p = u.pathname, q = u.searchParams;
   // ---- The worker (/__api).
@@ -161,7 +171,7 @@ export function answer(method, url, { chat = "conversation", pledge = true, shar
       return { ok: true };
     }
     if (r === "/v1/me") return { profile: newcomer ? null : rawProfile(ME) };
-    if (r === "/v1/me/items") return { items: newcomer ? [] : myItems() };
+    if (r === "/v1/me/items") return { items: newcomer ? [] : myItems(freeWish) };
     if (r === "/v1/me/santa") return { draws: santa ? [{ group: "4D4D4D4D-0000-4000-8000-000000000001", name: "Christmas 2026", round: 1, budget: 30, currency: "GBP", eventDate: NOW + 8 * D, drawnBy: santa === "invited" ? JONAS : ME, count: 5 }] : [] };
     if (r.endsWith("/memberships") && r.startsWith("/v1/lists/")) return { memberships: q.get("state") === "accepted" ? [{ memberID: MILA, at: NOW }] : [] };
     if (r === "/v1/me/lists" && kept) return { lists: myLists().map((l) => l.name === "Home" ? Object.assign(l, { memberIDs: [MILA, JONAS], memberSince: { [MILA]: NOW - 3 * D, [JONAS]: NOW - D }, occasion: "wedding", eventDate: NOW + 200 * D }) : l),
@@ -182,14 +192,14 @@ export function answer(method, url, { chat = "conversation", pledge = true, shar
     if (r === "/v1/profiles") return { profiles: (q.get("ownerIDs") || "").split(",").filter((o) => PEOPLE[o]).map(rawProfile) };
     if (r.startsWith("/v1/profiles/")) {
       const h = decodeURIComponent(r.slice(13)), o = Object.keys(PEOPLE).find((k) => PEOPLE[k].h === h);
-      return o ? visitPage(o) : { profile: null, lists: [], items: [] };
+      return o ? visitPage(o, freeWish) : { profile: null, lists: [], items: [] };
     }
     if (r.startsWith("/v1/follows/")) return { following: true };
     if (r.startsWith("/v1/handles/")) return { available: true };
     if (r.startsWith("/v1/lists/") && r.endsWith("/items")) return { items: [] };
     if (r.startsWith("/v1/items/")) {
       const id = decodeURIComponent(r.slice(10)).split("/")[0];
-      const all = myItems().concat(...Object.keys(PEOPLE).filter((o) => o !== ME).map((o) => visitPage(o).items));
+      const all = myItems(freeWish).concat(...Object.keys(PEOPLE).filter((o) => o !== ME).map((o) => visitPage(o, freeWish).items));
       return { item: all.find((it) => it.id === id) || myItems()[0] };
     }
     if (r === "/v1/chat") return chat === "conversation" ? { hasConversation: true, unread: 1 } : { hasConversation: false, unread: 0 };

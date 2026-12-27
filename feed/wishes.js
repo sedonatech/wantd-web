@@ -17,6 +17,9 @@ const W = words("W", {
   grid2: "Grid (2 per row)", grid4: "Grid (4 per row)", grid5: "Grid (5 per row)", gridView: "Grid view",
   priceToCheck: "Price to check", onTheirWay: "Your wants are on their way from iCloud.", nothingHere: "Nothing on this list yet.", firstWant: "Add your first want with this plus.",
   addTitle: "Add a want", addSubtitle: "Paste any product link", shopPrompt: "Or type a shop, like sephora.fr", paste: "Paste",
+  // A wish written by hand, with no shop link: a trip, a tattoo (SED-1116).
+  writeSubtitle: "Write it yourself", writeWish: "Or write a wish, like a trip", addPhoto: "Add a photo", writeYourWish: "Write your wish.",
+  yourWish: "Your wish", wishPrompt: "e.g. A weekend in Kyoto", priceIfYouLike: "Price, if you like", details: "Details", detailsPrompt: "Where, when, which one…",
   reading: "Reading the page…", cantRead: "Couldn't read this link", badLink: "Please paste a valid product link.",
   productName: "Product name", namePrompt: "e.g. Wide-leg trousers", storeOrBrand: "Store or brand", storePrompt: "ASOS, Sephora…", amount: "Amount", currency: "Currency", select: "Select",
   note: "Personal note", notePrompt: "Size, color, comment…", addToLists: "Add to lists", newList: "New list",
@@ -1042,6 +1045,18 @@ function capsuleField(iconSVG, input) {
 }
 const LINK_ICON = '<svg viewBox="0 0 14 14"><path d="M6 8.5a2.5 2.5 0 0 0 3.5 0l2-2a2.5 2.5 0 0 0-3.5-3.5L7 4"/><path d="M8 5.5a2.5 2.5 0 0 0-3.5 0l-2 2A2.5 2.5 0 0 0 6 11l1-1"/></svg>';
 const SHOP_ICON = '<svg viewBox="0 0 14 14"><path d="M2 6v6h10V6M1.5 3.5h11L13 6a2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0L1.5 3.5zM5.5 12V8.5h3V12"/></svg>';
+// A pencil over its line (pencil.line), drawn in the same hairline.
+const PENCIL_ICON = '<svg viewBox="0 0 14 14"><path d="M8.6 2.4l2 2L4.8 10.2l-2.6.6.6-2.6z"/><path d="M7.6 3.4l2 2"/><path d="M1.5 12.8h11"/></svg>';
+
+/// What keeps a wish written by hand from being added, said as the apps say
+/// it, or null: her words first, then her photo, then a price only if she
+/// typed one (SED-1116).
+function wishProblem(read, card) {
+  if (!read.n) return W.writeYourWish;
+  if (!card.hasPhoto()) return W.noPhoto;
+  if (read.priceTyped && (!(read.pa > 0) || looksImpossible(read.pa, read.pc || VIEWER))) return W.wrongPrice;
+  return null;
+}
 
 function labeled(title, input) {
   const b = el("div", "wfield");
@@ -1079,11 +1094,26 @@ function quietLine(title, onClick, soft) { const b = el("button", "wline" + (sof
 // The editable card, after a read or on an edit: photo, then the fields.
 function editableCard(draft, opts) {
   const card = el("div", "wcard");
+  // A wish written by hand (SED-1116): no shop, no link, its price hers to
+  // give or not, its photo hers and required.
+  const free = !!(opts && opts.free);
+  const changed = () => { if (opts && opts.onChange) opts.onChange(); };
   const photo = el("div", "wphoto");
   const srcs = photoSources(draft);
+  // Before her photo, one quiet frame that opens her pictures (on a phone,
+  // the browser's own picker offers the camera beside them).
+  const emptyFrame = () => {
+    if (!free || photo.querySelector("img, .wphotoadd")) return;
+    photo.classList.add("empty");
+    const add = el("button", "wphotoadd"); add.type = "button";
+    add.innerHTML = '<svg viewBox="0 0 26 22" aria-hidden="true"><rect x="1" y="1" width="24" height="20" rx="3"/><circle cx="8.5" cy="7.5" r="2"/><path d="M1.5 17.5l6.5-6 5 4.5 4-3.5 7.5 6.5"/></svg>';
+    add.appendChild(el("u", null, W.addPhoto));
+    add.addEventListener("click", () => file.click());
+    photo.appendChild(add);
+  };
   if (srcs.length) {
     const img = el("img"); img.alt = ""; img.referrerPolicy = "no-referrer";
-    let k = 0; img.onerror = () => { k += 1; if (k < srcs.length) img.src = srcs[k]; else img.remove(); };
+    let k = 0; img.onerror = () => { k += 1; if (k < srcs.length) img.src = srcs[k]; else { img.remove(); emptyFrame(); framed(); changed(); } };
     img.src = srcs[0]; photo.appendChild(img);
   }
   card.appendChild(photo);
@@ -1097,11 +1127,15 @@ function editableCard(draft, opts) {
       const blob = await downsample(chosen, 1600);
       draft.photo = blob; draft.picked = false;
       const url = URL.createObjectURL(blob);
+      const blank = photo.querySelector(".wphotoadd"); if (blank) blank.remove();
+      photo.classList.remove("empty");
       let img = photo.querySelector("img");
       if (!img) { img = el("img"); img.alt = ""; photo.appendChild(img); }
       img.onerror = null; img.src = url; framed();
       card.querySelectorAll(".wthumb").forEach((x) => x.classList.remove("on"));
+      changed();
     } catch (e) { console.log("photo", e); }
+    file.value = "";
   });
   // Cut to the piece alone (ImageCropSheet): the frame is hers to draw.
   const cropWord = quietLine(W.crop, async () => {
@@ -1119,25 +1153,32 @@ function editableCard(draft, opts) {
       card.querySelectorAll(".wthumb").forEach((x) => x.classList.remove("on"));
     });
   });
-  const framed = () => { cropWord.hidden = !photo.querySelector("img"); };
+  // Her own wish shows "Choose photo" once a photo is there: before, the
+  // empty frame is the way to one.
+  const framed = () => { const has = !!photo.querySelector("img"); cropWord.hidden = !has; pick.hidden = free && !has; };
+  emptyFrame();
   framed();
   pick.addEventListener("click", () => file.click());
   const photoActs = el("div", "wphotoacts"); photoActs.append(pick, cropWord); card.append(photoActs, file);
   const whole = !!(opts && opts.whole);   // Edit: every field of the piece (EditItemSheet)
   const fields = el("div", "wfields");
-  const name = textInput(draft.n, W.namePrompt, { multiline: true });
+  const name = textInput(draft.n, free ? W.wishPrompt : W.namePrompt, { multiline: true });
   const brand = textInput(draft.b || "", W.optional, { caps: "words" });
   const store = textInput(whole ? draft.s || "" : draft.s || draft.b || "", W.storePrompt, { caps: "words" });
   const link = textInput(draft.u || "", "https://…", { type: "url", caps: "none" });
   const amount = textInput(typeof draft.pa === "number" ? String(draft.pa) : "", "0", { type: "text" }); amount.inputMode = "decimal";
-  const cur = currencySelect(draft.pc || "");
-  const note = textInput(draft.note || "", W.notePrompt);
-  fields.appendChild(labeled(W.productName, name));
-  if (whole) { const names = el("div", "wrow even"); names.append(labeled(W.brand, brand), labeled(W.store, store)); fields.appendChild(names); }
+  // Her wish's money starts as her own, the viewer's currency.
+  const cur = currencySelect(draft.pc || (free ? VIEWER || "" : ""));
+  const note = textInput(draft.note || "", free ? W.detailsPrompt : W.notePrompt);
+  fields.appendChild(labeled(free ? W.yourWish : W.productName, name));
+  if (free) { /* no shop, no brand: a trip has neither */ }
+  else if (whole) { const names = el("div", "wrow even"); names.append(labeled(W.brand, brand), labeled(W.store, store)); fields.appendChild(names); }
   else fields.appendChild(labeled(W.storeOrBrand, store));
-  const row = el("div", "wrow"); row.appendChild(labeled(W.amount, amount)); row.appendChild(labeled(W.currency, codeOver(cur))); fields.appendChild(row);
-  fields.appendChild(labeled(W.note, note));
-  if (whole) fields.appendChild(labeled(W.originalLink, link));
+  const row = el("div", "wrow"); row.appendChild(labeled(free ? W.priceIfYouLike : W.amount, amount)); row.appendChild(labeled(W.currency, codeOver(cur))); fields.appendChild(row);
+  fields.appendChild(labeled(free ? W.details : W.note, note));
+  if (whole && !free) fields.appendChild(labeled(W.originalLink, link));
+  for (const x of [name, amount]) x.addEventListener("input", changed);
+  cur.addEventListener("change", changed);
   card.appendChild(fields);
   // Other pictures the page offered, one tap to choose.
   if (draft.ic && draft.ic.length > 1) {
@@ -1155,9 +1196,16 @@ function editableCard(draft, opts) {
   card.read = () => {
     const a = amount.value.trim().replace(",", ".").replace(/[^\d.]/g, "");
     const pa = a ? Number(a) : NaN;
-    return { n: name.value.trim(), s: store.value.trim(), pa: Number.isFinite(pa) && a ? pa : null, pc: cur.value || null, note: note.value.trim(), i: draft.i, ic: draft.ic || [], picked: !!draft.picked, photo: draft.photo || null,
-      b: whole ? brand.value.trim() : undefined, u: whole ? link.value.trim() : undefined };
+    const amountOf = Number.isFinite(pa) && a ? pa : null;
+    // A wish left without a price keeps the money it had, so nothing is
+    // said to have changed.
+    const pc = free && amountOf == null ? draft.pc || null : cur.value || null;
+    return { n: name.value.trim(), s: free ? "" : store.value.trim(), pa: amountOf, pc, note: note.value.trim(), i: draft.i, ic: draft.ic || [], picked: !!draft.picked, photo: draft.photo || null,
+      b: whole && !free ? brand.value.trim() : undefined, u: whole && !free ? link.value.trim() : undefined,
+      // What she typed in the price, as typed: a wish's price is checked only when there is one.
+      priceTyped: amount.value.trim() };
   };
+  card.hasPhoto = () => !!photo.querySelector("img");
   return card;
 }
 
@@ -1336,16 +1384,83 @@ function openAddSheet() {
   openSheet((panel) => {
     const head = el("div", "whead");
     head.appendChild(el("h2", "wtitle", W.addTitle));
-    head.appendChild(el("p", "wsub", W.addSubtitle));
+    const sub = el("p", "wsub", W.addSubtitle);
+    head.appendChild(sub);
     panel.appendChild(head);
     const url = textInput("", "https://...", { type: "url", caps: "none" }); url.inputMode = "url"; url.enterKeyHint = "go";
-    panel.appendChild(capsuleField(LINK_ICON, url));
+    const linkCap = capsuleField(LINK_ICON, url);
+    panel.appendChild(linkCap);
     const shop = textInput("", W.shopPrompt, { caps: "none" }); shop.enterKeyHint = "go";
-    panel.appendChild(capsuleField(SHOP_ICON, shop));
+    const shopCap = capsuleField(SHOP_ICON, shop);
+    panel.appendChild(shopCap);
+    // The way in with no link at all (SED-1116): she writes the wish
+    // herself, a trip, a tattoo. The same quiet capsule as the two above.
+    const write = el("button", "wcap wwish"); write.type = "button";
+    const writeIcon = el("span", "wcapicon"); writeIcon.innerHTML = PENCIL_ICON;
+    write.append(writeIcon, el("span", null, W.writeWish));
+    panel.appendChild(write);
     const body = el("div", "wbody"); panel.appendChild(body);
     const foot = el("div", "wfoot"); panel.appendChild(foot);
-    let draft = null, card = null, selected = new Set(me.listID && me.lists.some((l) => l.id === me.listID) ? [me.listID] : []), reading = false;
+    let draft = null, card = null, selected = new Set(me.listID && me.lists.some((l) => l.id === me.listID) ? [me.listID] : []), reading = false, writing = false;
     const setState = (node) => { body.innerHTML = ""; if (node) body.appendChild(node); foot.innerHTML = ""; };
+    // The lists the piece is filed on, the newly named ones first.
+    const listsRow = (wrap) => {
+      const born = [];
+      const box = { sel: null };
+      const renew = () => {
+        const n = listSelector(selected, born, (l, isNew) => { if (isNew) born.unshift(l.id); selected.add(l.id); box.sel = renew(); n.replaceWith(box.sel); });
+        return n;
+      };
+      box.sel = renew();
+      wrap.appendChild(box.sel);
+      return box;
+    };
+    // The sheet turns into the wish's own card, in one crossfade: the link
+    // and the shop go, the subtitle says she writes it herself.
+    const startWish = () => {
+      if (writing) return;
+      writing = true; draft = null;
+      const parts = [sub, linkCap, shopCap, write, body, foot];
+      const swap = () => {
+        sub.textContent = W.writeSubtitle;
+        url.value = ""; shop.value = "";
+        linkCap.hidden = true; shopCap.hidden = true; write.hidden = true;
+        buildWish();
+      };
+      if (calm.matches) { swap(); focusName(); return; }
+      for (const x of parts) x.classList.add("wfading", "out");
+      setTimeout(() => {
+        swap();
+        requestAnimationFrame(() => { for (const x of parts) x.classList.remove("out"); });
+        setTimeout(() => { for (const x of parts) x.classList.remove("wfading"); focusName(); }, 170);
+      }, 150);
+    };
+    const focusName = () => { const t = body.querySelector("textarea"); if (t) t.focus({ preventScroll: true }); };
+    const buildWish = () => {
+      const wish = { n: "", u: "", ic: [], pc: VIEWER || undefined };
+      const hint = el("div", "wnote");
+      let wcard = null, add = null;
+      const sync = () => { if (!wcard || !add) return; const p = wishProblem(wcard.read(), wcard); hint.textContent = p || ""; add.disabled = !!p; };
+      wcard = editableCard(wish, { free: true, onChange: sync });
+      const wrap = el("div");
+      wrap.appendChild(wcard);
+      const lists = listsRow(wrap);
+      setState(wrap);
+      foot.appendChild(hint);
+      add = bar(W.addToWishlist, async () => {
+        const r = wcard.read(), problem = wishProblem(r, wcard);
+        if (problem) { hint.textContent = problem; add.disabled = true; return; }
+        add.disabled = true; add.textContent = "…";
+        // No link, no shop, no brand: her words, her photo, her price if any.
+        const d = Object.assign({}, wish, r, { u: "", s: undefined, b: undefined, i: undefined, ic: [] });
+        if (!(typeof d.pa === "number" && d.pa > 0)) { d.pa = undefined; d.pc = undefined; }
+        try { if (lists.sel.naming) await lists.sel.naming; await savePiece(d, selected); closeSheet(); }
+        catch (e) { add.disabled = false; add.textContent = W.addToWishlist; hint.textContent = String(e && (e.message || e)); }
+      });
+      foot.appendChild(add);
+      sync();
+    };
+    write.addEventListener("click", startWish);
     // The first web link in what she pasted: the link itself, or the one an
     // app's Copy wrapped in words ("Découvrez … sur Sephora https://…").
     const firstLink = (text) => {
@@ -1355,6 +1470,7 @@ function openAddSheet() {
       return m ? m[0].replace(/[)\].,;:!?]+$/, "") : null;
     };
     const readLink = async () => {
+      if (writing) return;
       const t = firstLink(url.value);
       if (!t) { const e = el("div", "werror", W.badLink); setState(e); return; }
       if (url.value.trim() !== t) url.value = t;
@@ -1369,6 +1485,8 @@ function openAddSheet() {
         if (!res.ok || read.error) throw new Error(read.error || res.status);
       } catch (e) { read = null; }
       reading = false;
+      // She chose to write a wish meanwhile: the read is dropped.
+      if (writing) return;
       // A page the reader cannot open is still a want (the app's blocked
       // shops): she writes the name and the price, and gives her own photo.
       if (!read) read = { url: t, blocked: true, images: [] };
@@ -1383,14 +1501,7 @@ function openAddSheet() {
       const wrap = el("div");
       if (draft.blocked) wrap.appendChild(el("div", "wnote", W.cantRead));
       wrap.appendChild(card);
-      let sel = null;
-      const born = [];
-      const renew = () => {
-        const n = listSelector(selected, born, (l, isNew) => { if (isNew) born.unshift(l.id); selected.add(l.id); sel = renew(); n.replaceWith(sel); });
-        return n;
-      };
-      sel = renew();
-      wrap.appendChild(sel);
+      const lists = listsRow(wrap);
       setState(wrap);
       const notes = el("div", "wnote"); foot.appendChild(notes);
       const add = bar(already ? W.addAnyway : W.addToWishlist, async () => {
@@ -1402,7 +1513,7 @@ function openAddSheet() {
         if (!(read2.pa > 0)) { notes.textContent = W.noPrice; card.querySelector("input[inputmode=decimal]").focus(); return; }
         if (looksImpossible(read2.pa, read2.pc || draft.pc)) { notes.textContent = W.wrongPrice; card.querySelector("input[inputmode=decimal]").focus(); return; }
         add.disabled = true; add.textContent = "…";
-        try { if (sel.naming) await sel.naming; await savePiece(Object.assign({}, draft, read2), selected); closeSheet(); }
+        try { if (lists.sel.naming) await lists.sel.naming; await savePiece(Object.assign({}, draft, read2), selected); closeSheet(); }
         catch (e) { add.disabled = false; add.textContent = already ? W.addAnyway : W.addToWishlist; notes.textContent = String(e && (e.message || e)); }
       });
       if (draft.storefront) notes.textContent = W.storefront; else if (!draft.i && !draft.photo) notes.textContent = W.noPhoto; else if (!(draft.pa > 0)) notes.textContent = W.noPrice;
@@ -1466,6 +1577,7 @@ async function savePiece(d, selected) {
     if (d.rf) body.rewantedFrom = d.rf;
     if (d.photo) { body.imageJpegBase64 = await blobBase64(d.photo); body.imageURLString = null; }
     const saved = await Bridge().saveItem(id, body);
+    if (d.photo && !saved.ia) { saved.op = 1; saved.ia = URL.createObjectURL(d.photo); }
     me.items.unshift(saved);
     paint();
     return saved;
@@ -1492,6 +1604,7 @@ async function savePiece(d, selected) {
   const res = await db().saveRecords([{ recordType: "Item", recordName: id, fields }]);
   if (res.hasErrors) throw new Error(res.errors.map((e) => e.ckErrorCode + " " + (e.reason || "")).join(", "));
   const saved = itemFromRecord(res.records[0]);
+  if (d.photo && !saved.ia) { saved.op = 1; saved.ia = URL.createObjectURL(d.photo); }
   me.items.unshift(saved);
   paint();
   // Public a moment later, as the app does: the push for a friend's new want
@@ -2031,22 +2144,35 @@ async function emptyList(existing) {
 function openEditSheet(it) {
   openSheet((panel) => {
     const head = el("div", "whead"); head.appendChild(el("h2", "wtitle", W.editWant)); panel.appendChild(head);
-    const card = editableCard(Object.assign({}, it), { whole: true });
+    // A wish written by hand (SED-1116): no shop, brand or link to fix, its
+    // price hers to give or not, its photo required.
+    const free = !it.u;
+    let go = null;
+    const sync = () => { if (!free || !go) return; const p = wishProblem(card.read(), card); err.textContent = p || ""; go.disabled = !!p; };
+    const card = editableCard(Object.assign({}, it), { whole: true, free, onChange: sync });
     panel.appendChild(card);
     const foot = el("div", "wfoot"); panel.appendChild(foot);
     const err = el("div", "wnote"); foot.appendChild(err);
-    const go = bar(W.save, async () => {
+    go = bar(W.save, async () => {
       const read = card.read(); if (!read.n) return;
-      // No price, no saving (Agathe, 22/11): an edit cannot take it away.
-      if (!(read.pa > 0)) { err.textContent = W.noPrice; card.querySelector("input[inputmode=decimal]").focus(); return; }
-      if (looksImpossible(read.pa, read.pc || VIEWER)) { err.textContent = W.wrongPrice; card.querySelector("input[inputmode=decimal]").focus(); return; }
-      if (read.u && !/^[a-z][a-z0-9+.-]*:/i.test(read.u)) read.u = "https://" + read.u;
-      if (read.u && read.u !== it.u && !/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(read.u)) { err.textContent = W.badLink; return; }
+      if (free) {
+        // Her wish: its words and its photo, a price only if she gave one.
+        const problem = wishProblem(read, card);
+        if (problem) { err.textContent = problem; go.disabled = true; return; }
+        if (!(typeof read.pa === "number" && read.pa > 0)) read.pa = null;
+      } else {
+        // No price, no saving (Agathe, 22/11): an edit cannot take it away.
+        if (!(read.pa > 0)) { err.textContent = W.noPrice; card.querySelector("input[inputmode=decimal]").focus(); return; }
+        if (looksImpossible(read.pa, read.pc || VIEWER)) { err.textContent = W.wrongPrice; card.querySelector("input[inputmode=decimal]").focus(); return; }
+        if (read.u && !/^[a-z][a-z0-9+.-]*:/i.test(read.u)) read.u = "https://" + read.u;
+        if (read.u && read.u !== it.u && !/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(read.u)) { err.textContent = W.badLink; return; }
+      }
       go.disabled = true;
       try { await updatePiece(it, read); closeSheet(); if (pieceOpen && pieceOpen.id === it.id) openPiece(it, true); }
       catch (e) { go.disabled = false; err.textContent = String(e && (e.message || e)); }
     });
     foot.appendChild(go);
+    sync();
   });
 }
 /// The list's own record goes, after its pieces were seen to (deleteList).
@@ -2282,9 +2408,10 @@ async function originLine(it) {
     line.disabled = true;
     let still = null;
     try {
-      const links = viaBridge() ? (await Bridge().profile(p.h)).items.map((x) => x.u)
-        : (await queryAll({ recordType: "Item", filterBy: [{ fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: it.rf } }] }, { resultsLimit: 200, desiredKeys: ["urlString"] })).map((r) => v(r, "urlString"));
-      still = links.some((u) => u && urlKey(u) === urlKey(it.u));
+      const theirs = viaBridge() ? (await Bridge().profile(p.h)).items.map((x) => ({ u: x.u, n: x.n }))
+        : (await queryAll({ recordType: "Item", filterBy: [{ fieldName: "ownerID", comparator: "EQUALS", fieldValue: { value: it.rf } }] }, { resultsLimit: 200, desiredKeys: ["urlString", "name"] })).map((r) => ({ u: v(r, "urlString"), n: v(r, "name") }));
+      // A wish with no link (SED-1116) is theirs still when its name is.
+      still = it.u ? theirs.some((x) => x.u && urlKey(x.u) === urlKey(it.u)) : theirs.some((x) => !x.u && x.n === it.n);
     } catch (e) {}
     // A lookup that failed says nothing: let her through.
     if (still === false) { line.textContent = W.noLongerOn(name); line.classList.add("gone"); return; }

@@ -1099,6 +1099,17 @@ function othersActions(it, body, opts) {
   const pot = el("div", "fpot"); box.appendChild(pot);
   const alreadyMine = () => it.u ? m.items.some((x) => x.u && urlKey(x.u) === urlKey(it.u)) : m.items.some((x) => x.rf && !x.u && x.n === it.n);
   let didRepost = alreadyMine();
+  // A wish with no shop, in her circle (SED-1116): no Shop to press, so
+  // giving it is the main act, in the black bar where Shop would stand.
+  const wishBar = !it.u && inCircle ? el("button", "shop freserve") : null;
+  if (wishBar) {
+    wishBar.type = "button";
+    wishBar.addEventListener("click", () => {
+      const s = live.get(it.id) || { st: it.st || "available", rb: it.rb };
+      if (s.st === "reserved" && s.rb === m.id) toggleReserve(false); else if (s.st === "available") confirmReserve();
+    });
+    acts.insertBefore(wishBar, acts.firstChild);
+  }
   const render = () => {
     lines.innerHTML = "";
     const s = live.get(it.id) || { st: it.st || "available", rb: it.rb, gift: null };
@@ -1110,7 +1121,16 @@ function othersActions(it, body, opts) {
     // Reserve.
     const mine = s.st === "reserved" && s.rb === m.id;
     const taken = s.st === "reserved" && !mine;
-    if (!inCircle) { /* the feed: no reservation, no pot */ }
+    if (wishBar) {
+      // The bar says it all: no reserve line repeated under it.
+      wishBar.hidden = s.st === "purchased";
+      wishBar.textContent = mine ? F.reservedByYou : taken ? F.alreadyReserved : F.reserve;
+      wishBar.classList.toggle("soft", mine || taken);
+      wishBar.disabled = taken;
+      if (s.st === "purchased") lines.appendChild(el("div", "fstatus", F.grantedLine));
+      else if (mine) lines.appendChild(quietLine(s.rn ? F.editNote : F.leaveNote, () => openNote(s.rn || "")));
+    }
+    else if (!inCircle) { /* the feed: no reservation, no pot */ }
     else if (s.st !== "purchased") {
       const r = quietLine(mine ? F.reservedByYou : taken ? F.alreadyReserved : F.reserve, () => { if (mine) toggleReserve(false); else if (!taken) confirmReserve(); }, taken);
       if (taken) r.disabled = true;
@@ -1119,7 +1139,7 @@ function othersActions(it, body, opts) {
       // reservation and unveils the day she shelves the piece.
       if (mine) lines.appendChild(quietLine(s.rn ? F.editNote : F.leaveNote, () => openNote(s.rn || "")));
     } else lines.appendChild(el("div", "fstatus", F.grantedLine));
-    if (taken && inCircle) lines.appendChild(el("div", "fstatus", F.someoneReserved));
+    if (taken && inCircle && !wishBar) lines.appendChild(el("div", "fstatus", F.someoneReserved));
     // Send to someone.
     // Share: its name and its Wantd link, as on her own pieces (the apps'
     // Share, Agathe 13/12/2026).
@@ -1129,7 +1149,10 @@ function othersActions(it, body, opts) {
     if (card) { const a = el("a", "wline", F.giftCard); a.href = card; a.target = "_blank"; a.rel = "noopener"; lines.appendChild(a); }
     // Report.
     const rep = el("button", "freport", F.report); rep.type = "button"; rep.addEventListener("click", confirmReport); lines.appendChild(rep);
-    if (inCircle) renderPot(s);
+    // A group gift needs a sum to share: a wish with no shop has one only
+    // when it has a price (SED-1116).
+    if (inCircle && (it.u || (typeof it.pa === "number" && it.pa > 0))) renderPot(s);
+    else pot.innerHTML = "";
   };
   const renderPot = (s) => {
     pot.innerHTML = "";
@@ -1164,7 +1187,10 @@ function othersActions(it, body, opts) {
     failed: () => { didRepost = alreadyMine(); render(); },
   });
   const confirmUnwant = () => K.alert(F.unwantAsk, F.unwantBody, F.unwant, async () => {
-    const mine = m.items.find((x) => x.u && urlKey(x.u) === urlKey(it.u));
+    // A piece with no link: her copy is the one alreadyMine found, by its
+    // name, and her mark is on the piece itself (alsoWantedBy).
+    const mine = it.u ? m.items.find((x) => x.u && urlKey(x.u) === urlKey(it.u)) : m.items.find((x) => x.rf && !x.u && x.n === it.n);
+    if (!it.u && !viaBridge()) { try { await changeState(it, (s) => (s.aw.includes(m.id) ? { alsoWantedBy: f(s.aw.filter((x) => x !== m.id), "STRING_LIST") } : null)); } catch (e) {} }
     if (mine) await K.deletePiece(mine); else await removeRewant(it);
     didRepost = false; render();
   });
