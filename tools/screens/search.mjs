@@ -128,6 +128,20 @@ for (const [where, size] of [["phone", PHONE], ["wide", WIDE]]) {
     await t.context.close();
   });
 }
+// ---- One click is enough, wherever it lands on the round, quick or slow.
+for (const [where, size] of [["phone", PHONE], ["wide", WIDE]]) job(async () => {
+  const t = await open({ size }); await t.page.locator("#riverWall .card").first().waitFor(); await t.wait(400); await t.down(900);
+  const missed = [], stuck = [], b = await t.page.locator("#searchToggle").boundingBox(), y = await t.y();
+  for (const delay of [0, 90, 260]) for (const [dx, dy] of [[0.5, 0.5], [0.12, 0.5], [0.88, 0.5], [0.5, 0.1], [0.5, 0.9], [0.22, 0.22], [0.78, 0.78]]) {
+    await t.page.mouse.click(b.x + b.width * dx, b.y + b.height * dy, { delay }); await t.wait(520);
+    if (!(await t.isOpen())) missed.push([delay, dx, dy].join());
+    const c = await t.page.locator(where === "phone" ? "#searchToggle" : "#closeQ").boundingBox();
+    await t.page.mouse.click(c.x + c.width / 2, c.y + c.height / 2, { delay }); await t.wait(520);
+    if (await t.isOpen()) stuck.push([delay, dx, dy].join());
+  }
+  check(`${where}: 21 clicks all over the loupe, 21 times open`, !missed.length, missed.join(" ")); check(`${where}: 21 times closed by one click, same spot`, !stuck.length && await t.y() === y, stuck.join(" "));
+  await t.context.close();
+});
 // ---- Friends: a member. A visitor: the feed everywhere but there.
 job(async () => {
   const t = await open({ start: "/feed/?tab=friends" });
