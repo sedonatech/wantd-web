@@ -1556,11 +1556,23 @@ function settleFormat(d) {
   if (places.size === 1) d.u = [...places][0];
 }
 
+/// The old hidden main is no list (SED-1146, Agathe 27 Dec 2026: "ces
+/// choses-là n'apparaissent qu'à un seul endroit : c'est dans ALL"): her own
+/// mains leave every piece she saves; a piece filed nowhere lives in All.
+function filedOn(ids) {
+  const mains = new Set(me.lists.filter((l) => l.isMain && l.creatorID === me.id).map((l) => l.id));
+  return (ids || []).filter((id) => !mains.has(id));
+}
+/// Publicly listed, as the apps write it: filed nowhere, or on a list that
+/// shows (WishlistStore.isPubliclyListed).
+function listedOpen(ids) {
+  return !ids.length || ids.some((id) => { const l = me.lists.find((y) => y.id === id); return l && !l.isPrivate; });
+}
+
 async function savePiece(d, selected) {
   if (DEMO) throw new Error("local");
   settleFormat(d);
-  const main = await ensureMainList();
-  const listIDs = selected.size ? [...selected] : (main ? [main.id] : []);
+  const listIDs = filedOn([...selected]);
   const minIndex = me.items.reduce((m, it) => Math.min(m, it.si), 0);
   const id = crypto.randomUUID().toUpperCase();
   if (viaBridge()) {
@@ -1609,8 +1621,7 @@ async function savePiece(d, selected) {
   paint();
   // Public a moment later, as the app does: the push for a friend's new want
   // rings once the piece is whole.
-  const visible = listIDs.some((lid) => { const l = me.lists.find((x) => x.id === lid); return l && !l.isPrivate; });
-  if (visible) setTimeout(async () => {
+  if (listedOpen(listIDs)) setTimeout(async () => {
     try {
       const r2 = await db().saveRecords([{ recordType: "Item", recordName: id, recordChangeTag: saved._tag, fields: { isPublic: f(1, "INT64") } }]);
       if (!r2.hasErrors) saved._tag = r2.records[0].recordChangeTag;
@@ -1620,7 +1631,7 @@ async function savePiece(d, selected) {
 }
 
 /// Her copy of someone else's piece (ProductDetailView.repostFromCard): a
-/// new piece of hers, the origin kept, on the lists she chose or the main one.
+/// new piece of hers, the origin kept, on the lists she chose or in All.
 async function saveCopy(from, selected) {
   const srcs = photoSources(from);
   const d = { n: from.n || "", s: from.s || "", b: from.b || undefined, pa: typeof from.pa === "number" ? from.pa : undefined, pc: from.pc || undefined,
@@ -1628,16 +1639,6 @@ async function saveCopy(from, selected) {
   return savePiece(d, selected || new Set());
 }
 
-async function ensureMainList() {
-  let main = me.lists.find((l) => l.isMain && l.creatorID === me.id);
-  if (main || DEMO) return main || null;
-  // Only when her lists were read and none is the main one: lists still on
-  // their way, or a read that failed, are not "she has none" (the app's
-  // SED-828: a second Main Wishlist).
-  if (!me.loaded || me.error || me.fromSnapshot) throw new Error(W.onTheirWay);
-  main = await saveList({ name: "Main Wishlist", isMain: true, isPrivate: false });
-  return main;
-}
 
 /// A list as it stands now, wherever it was last changed: this page may have
 /// been open since the morning, and a write says the whole list again. What
@@ -1856,16 +1857,13 @@ async function readMemberWords(l) {
   if (gone(l).length) for (const out of gone(await freshList(l))) await removeMember(l, out.memberID);
 }
 /// She walks out of a list someone shared with her: nothing is deleted for
-/// the others, her own pieces come back to her main list.
+/// the others; a piece of hers it held alone is filed nowhere, in All.
 async function leaveList(l) {
-  const main = me.lists.find((x) => x.isMain && x.creatorID === me.id);
   for (const x of me.items.filter((y) => y.o === me.id && (y.l || []).includes(l.id))) {
-    let ids = (x.l || []).filter((id) => id !== l.id);
-    if (!ids.length && main) ids = [main.id];
+    const ids = filedOn((x.l || []).filter((id) => id !== l.id));
     if (viaBridge()) { const fresh = await Bridge().saveItem(x.id, bridgeBody(x, { listIDs: ids })); x.l = fresh.l; }
     else {
-      const open = ids.some((id) => { const y = me.lists.find((z) => z.id === id); return y && !y.isPrivate; });
-      const r1 = await db().saveRecords([{ recordType: "Item", recordName: x.id, recordChangeTag: x._tag, fields: { listIDs: f(ids, "STRING_LIST"), isPublic: f(open ? 1 : 0, "INT64") } }]);
+      const r1 = await db().saveRecords([{ recordType: "Item", recordName: x.id, recordChangeTag: x._tag, fields: { listIDs: f(ids.length ? ids : null, "STRING_LIST"), isPublic: f(listedOpen(ids) ? 1 : 0, "INT64") } }]);
       if (r1.hasErrors) throw new Error(r1.errors.map((e) => e.ckErrorCode).join(", "));
       x._tag = r1.records[0].recordChangeTag; x.l = ids;
     }
@@ -2116,20 +2114,19 @@ function openListSheet(existing, onCreated) {
     if (!existing) setTimeout(() => name.focus({ preventScroll: true }), 50);
   });
 }
-/// Its pieces first leave a list that goes, back on the main list when it was
-/// their only one, their visibility said again (WishlistStore.deleteList):
+/// Its pieces first leave a list that goes, filed nowhere (in All) when it
+/// was their only one, their visibility said again (WishlistStore.deleteList):
 /// none is left pointing at a list that is gone.
 async function emptyList(existing) {
-  const main = me.lists.find((l) => l.isMain && l.creatorID === me.id);
   const moved = me.items.filter((x) => x.o === me.id && (x.l || []).includes(existing.id));
-  const without = (x) => { const ids = (x.l || []).filter((id) => id !== existing.id); return !ids.length && main ? [main.id] : ids; };
+  const without = (x) => filedOn((x.l || []).filter((id) => id !== existing.id));
   if (viaBridge()) {
     for (const x of moved) { const fresh = await Bridge().saveItem(x.id, bridgeBody(x, { listIDs: without(x) })); x.l = fresh.l; }
     return;
   }
   for (let i = 0; i < moved.length; i += 50) {
     const recs = moved.slice(i, i + 50).map((x) => {
-      const ids = without(x), open = !ids.length || ids.some((id) => { const l = me.lists.find((y) => y.id === id); return l && !l.isPrivate; });
+      const ids = without(x), open = listedOpen(ids);
       return { recordType: "Item", recordName: x.id, recordChangeTag: x._tag, fields: { listIDs: f(ids.length ? ids : null, "STRING_LIST"), isPublic: f(open ? 1 : 0, "INT64") } };
     });
     const r1 = await db().saveRecords(recs);
@@ -2225,16 +2222,15 @@ function openListsSheet(it) {
     const box = el("div", "wlistsel"); const row = el("div", "wchips"); box.appendChild(row); panel.appendChild(box);
     const err = el("div", "wnote"); panel.appendChild(err);
     let busy = false;
-    // Filed in a list, it leaves the main: the main is only where a piece
-    // lives when no other list holds it (SED-1143, as in the apps).
-    const offMain = (l) => (l || []).filter((id) => !me.lists.some((x) => x.id === id && x.isMain));
+    // The old hidden main is no list: out of every list, the piece is
+    // filed nowhere and lives in All (SED-1143, SED-1146, as in the apps).
+    const offMain = (l) => filedOn(l);
     const write = async (ids) => {
-      const main = me.lists.find((l) => l.isMain && l.creatorID === me.id);
-      if (!ids.length && main) ids = [main.id];
-      const open = ids.some((id) => { const l = me.lists.find((y) => y.id === id); return l && !l.isPrivate; });
+      ids = filedOn(ids);
+      const open = listedOpen(ids);
       if (viaBridge()) { const fresh = await Bridge().saveItem(it.id, bridgeBody(it, { listIDs: ids })); it.l = fresh.l; }
       else {
-        const res = await db().saveRecords([{ recordType: "Item", recordName: it.id, recordChangeTag: it._tag, fields: { listIDs: f(ids, "STRING_LIST"), isPublic: f(open ? 1 : 0, "INT64") } }]);
+        const res = await db().saveRecords([{ recordType: "Item", recordName: it.id, recordChangeTag: it._tag, fields: { listIDs: f(ids.length ? ids : null, "STRING_LIST"), isPublic: f(open ? 1 : 0, "INT64") } }]);
         if (res.hasErrors) throw new Error(res.errors.map((e) => e.ckErrorCode).join(", "));
         it._tag = res.records[0].recordChangeTag; it.l = ids;
       }
@@ -2971,13 +2967,13 @@ async function removeDuplicates() {
     const rest = byAge.filter((x) => x !== kept && (!words(x) || words(x) === note));
     if (!rest.length) continue;
     if (!(await stands(kept.id).catch(() => false))) continue;
-    const ids = [...new Set((kept.l || []).concat(...rest.map((x) => x.l || [])))], star = !!kept.mw || rest.some((x) => x.mw);
+    // The old hidden main is no list (SED-1143, SED-1146).
+    const ids = filedOn([...new Set((kept.l || []).concat(...rest.map((x) => x.l || [])))]), star = !!kept.mw || rest.some((x) => x.mw);
     // The one that stays first: a stop midway leaves two, never none.
-    if (ids.length !== (kept.l || []).length || star !== !!kept.mw || (note && !words(kept))) {
+    if (ids.join() !== (kept.l || []).join() || star !== !!kept.mw || (note && !words(kept))) {
       if (viaBridge()) Object.assign(kept, await Bridge().saveItem(kept.id, bridgeBody(kept, Object.assign({ listIDs: ids, mostWanted: star }, note ? { personalNote: note } : {}))));
       else {
-        const open = ids.some((id) => { const l = me.lists.find((y) => y.id === id); return l && !l.isPrivate; });
-        const fields = { listIDs: f(ids.length ? ids : null, "STRING_LIST"), isPublic: f(open ? 1 : 0, "INT64"), mostWanted: f(star ? 1 : 0, "INT64") };
+        const fields = { listIDs: f(ids.length ? ids : null, "STRING_LIST"), isPublic: f(listedOpen(ids) ? 1 : 0, "INT64"), mostWanted: f(star ? 1 : 0, "INT64") };
         if (note) fields.personalNote = f(note, "STRING");
         const res = await db().saveRecords([{ recordType: "Item", recordName: kept.id, recordChangeTag: kept._tag, fields }]);
         if (res.hasErrors) throw new Error(res.errors[0].ckErrorCode);
