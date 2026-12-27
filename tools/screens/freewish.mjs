@@ -81,6 +81,8 @@ for (const priced of [false, true]) {
   await card.waitFor(); await t.wait(300);
   check(n("no shop line on its card"), (await card.locator(".shop").count()) === 0);
   check(n("never \"Price to check\""), !(await card.innerText()).includes("Price to check"));
+  // No blank space (Agathe, 27/12/2026): the caption is its name alone.
+  check(n("its caption is its name alone, no empty line"), await card.locator(".text").evaluate((t) => t.children.length === 1 && t.firstElementChild.className === "name"));
   check(n("its total counts only the priced pieces"), (await text(t, "#wTotal")).includes("9 wants"), await text(t, "#wTotal"));
   await card.locator(".photo").click(); await t.page.locator("#piece.in").waitFor(); await t.wait(300);
   check(n("no Shop on its cartel"), (await t.page.locator("#pieceBody .acts a.shop").count()) === 0);
@@ -100,6 +102,8 @@ for (const priced of [false, true]) {
 for (const [id, want, soft, shut, pot] of [["V0001-W1", "Reserve this gift", false, false, false], ["V0001-W2", "Reserved by you. Tap to undo", true, false, true], ["V0001-W3", "Already reserved", true, true, false]]) {
   const t = await open("/feed/?tab=friends&u=wtd-mila", { freeWish: true }), n = (s) => `a friend's wish ${id}: ${s}`;
   await t.page.locator(`#vWall .card[data-id="${id}"]`).waitFor(); await t.wait(300);
+  const parts = await t.page.locator(`#vWall .card[data-id="${id}"] .text`).evaluate((x) => [...x.children].map((c) => c.className).join(","));
+  check(n(`its card says its name${pot ? " and its price" : " alone"}`), parts === (pot ? "name,pricerow" : "name"), parts);
   await t.page.click(`#vWall .card[data-id="${id}"] .photo`); await t.page.locator("#piece.in").waitFor(); await t.wait(500);
   const barEl = t.page.locator("#pieceBody .acts .freserve");
   check(n(`the bar says "${want}"`), (await barEl.innerText()) === want, await barEl.innerText());

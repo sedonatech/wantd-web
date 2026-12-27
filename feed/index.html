@@ -1868,10 +1868,9 @@ function card(it, opts) {
     const pr = document.createElement("span"); pr.className = "price num"; pr.textContent = p; pr._item = it;
     pricePieces(row, it, pr); text.appendChild(row);
   }
-  // A wish with no shop and no price (SED-1116): nothing to check, the
-  // price's line stays, empty.
-  else if (!it.u) { const blank = document.createElement("div"); blank.className = "tocheck"; blank.textContent = "\u00a0"; blank.setAttribute("aria-hidden", "true"); text.appendChild(blank); }
-  else if (o.own) { const tc = document.createElement("div"); tc.className = "tocheck"; tc.textContent = T.toCheck; text.appendChild(tc); }
+  // A wish with no shop and no price (SED-1116): its name alone, no line
+  // kept for a price (Agathe, 27/12/2026: "il faut pas d'espace vide blanc").
+  else if (o.own && it.u) { const tc = document.createElement("div"); tc.className = "tocheck"; tc.textContent = T.toCheck; text.appendChild(tc); }
   if (o.owner && !o.quiet) {
     const who = o.owner(it);
     if (who) { const w = document.createElement("div"); w.className = "owner"; w.textContent = who; text.appendChild(w); }

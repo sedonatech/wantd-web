@@ -135,6 +135,8 @@ export const SCREENS = [
   // ---- Sheets over her own piece.
   // A wish written by hand, with no shop link (SED-1116).
   { screen: "wishlist-free-wish", title: "Wishlist, a wish with no shop and no price first", kind: "page", fixtures: { freeWish: true }, start: "/feed/?tab=wishes", ready: '#wWall .card[data-id="ME-W1"]' },
+  { screen: "friend-page-free-wish", title: "A friend's page with her wishes with no shop (no blank line under them)", kind: "page", fixtures: { freeWish: true }, start: visit, ready: '#vWall .card[data-id="V0001-W1"]',
+    open: async (h) => { await h.page.evaluate(() => document.querySelector('#vWall .card[data-id="V0001-W1"]').scrollIntoView({ block: "center" })); await h.page.waitForTimeout(300); } },
   { screen: "add-free-wish", title: "Add a want: write a wish", kind: "sheet", start: "/feed/?tab=wishes", ready: "#wWall .card",
     open: async (h) => { await h.click("#wAdd"); await h.wait(SHEET); await h.click("#wSheetPanel .wwish"); await h.wait("#wSheetPanel .wphotoadd"); await h.page.waitForTimeout(500); }, target: SHEET },
   { screen: "edit-free-wish", title: "Edit a wish with no shop", kind: "sheet", fixtures: { freeWish: true }, start: "/feed/?tab=wishes", ready: '#wWall .card[data-id="ME-W1"]',
