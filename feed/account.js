@@ -232,6 +232,8 @@ const Bridge = {
   reserve: (id, on) => api(on ? "PUT" : "DELETE", `/v1/items/${id}/reservation`),
   rewant: (itemID, listIDs) => api("POST", "/v1/rewants", listIDs && listIDs.length ? { itemID, listIDs } : { itemID }),
   unrewant: (productURL) => api("POST", "/v1/rewants/remove", { productURL }),
+  // A want with no link (SED-1116): her mark leaves the original by its id.
+  unrewantItem: (itemID) => api("POST", "/v1/rewants/remove", { itemID }),
   startGift: (id, currencyCode) => api("PUT", `/v1/items/${id}/group-gift`, currencyCode ? { currencyCode } : {}),
   contribute: (id, name, amount) => api("PUT", `/v1/items/${id}/group-gift/contribution`, { name, amount }),
   withdraw: (id) => api("DELETE", `/v1/items/${id}/group-gift/contribution`),

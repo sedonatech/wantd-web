@@ -1191,6 +1191,7 @@ function othersActions(it, body, opts) {
     // name, and her mark is on the piece itself (alsoWantedBy).
     const mine = it.u ? m.items.find((x) => x.u && urlKey(x.u) === urlKey(it.u)) : m.items.find((x) => x.rf && !x.u && x.n === it.n);
     if (!it.u && !viaBridge()) { try { await changeState(it, (s) => (s.aw.includes(m.id) ? { alsoWantedBy: f(s.aw.filter((x) => x !== m.id), "STRING_LIST") } : null)); } catch (e) {} }
+    if (!it.u && viaBridge() && it.id) { try { await Bridge().unrewantItem(it.id); } catch (e) {} }
     if (mine) await K.deletePiece(mine); else await removeRewant(it);
     didRepost = false; render();
   });
