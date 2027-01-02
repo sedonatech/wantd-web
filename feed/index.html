@@ -475,6 +475,8 @@
   .cartel .body .line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .cartel .body .line .price { font-size: 16px; color: var(--ink); }
   .cartel .body .line .host, .cartel .body .line .date { font-size: 12px; color: var(--ink-soft); }
+  .cartel .body .onlyme { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 12px; color: var(--ink-soft); }
+  .cartel .body .onlyme svg { width: 10px; height: 10px; flex: none; }
   /* Stars under a piece (SED-864): black, never gold; small to the eye, a
      finger's size to the touch. */
   .cartel .body .rating { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
@@ -1487,6 +1489,7 @@ function words(dict, en) {
   return out;
 }
 const T = words("T", {
+  onlyYou: "Only you can see this want",
   feed: "Feed", friends: "Friends", wishlist: "Wishlist",
   stores: "Popular Stores", searchPrompt: "Search the feed", searchLists: "Search your lists", findSomeone: "Find someone",
   foundN: (n) => `${n} of your wants`, foundNone: "Nothing in your lists for that, yet.",
@@ -3554,6 +3557,12 @@ function openPiece(it, fromHistory, fromLink) {
   if (host && !it.s) { const h = document.createElement("span"); h.className = "host"; h.textContent = host; line.appendChild(h); }
   if (it.at && mine) { const d = document.createElement("span"); d.className = "date"; d.textContent = dateOf(it.at); line.appendChild(d); }
   body.appendChild(line);
+  // Said once, quietly, in the date's grey with the lists' own padlock (SED-1157).
+  if (window.Wishes && window.Wishes.onlyMe && window.Wishes.onlyMe(it)) {
+    const o = document.createElement("div"); o.className = "onlyme";
+    o.appendChild(window.Wishes.kit.lockIcon()); o.appendChild(document.createTextNode(T.onlyYou));
+    body.appendChild(o);
+  }
   // Five stars under the price (SED-864).
   const rating = window.Wishes && window.Wishes.ratingRow ? window.Wishes.ratingRow(it) : null;
   if (rating) body.appendChild(rating);

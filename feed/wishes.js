@@ -4287,6 +4287,16 @@ window.Wishes = {
   wake() { if (!wired) { wired = true; wireControls(); wireReorder(); watchAuth(); } },
   ownActions, originLine,
   isMine: (it) => !!me.id && it.o === me.id && !DEMO,
+  // Her own piece that nobody else sees (SED-1157, Agathe 2 January 2027):
+  // every list holding it is one only she sees, known here, kept alone.
+  onlyMe: (it) => {
+    if (DEMO || !me.id || it.o !== me.id) return false;
+    const ids = it.l || [];
+    return ids.length > 0 && ids.every((id) => {
+      const l = me.lists.find((x) => x.id === id);
+      return !!l && l.isPrivate && !l.friendsOnly && !(l.memberIDs || []).length && (!l.creatorID || l.creatorID === me.id);
+    });
+  },
   setMostWanted,
   findMine: (id) => me.items.find((it) => it.id === id) || null,
   /// The links of her latest pieces, for the lane of her feed (SED-1139),
